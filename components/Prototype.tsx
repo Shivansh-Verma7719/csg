@@ -2,14 +2,15 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
+import type { DemoView } from "./demo-context";
 import { startDemo } from "./demo";
 
 export function Prototype() {
-  const [view, setView] = useState({});
+  const [view, setView] = useState<DemoView>({});
 
   useEffect(() => {
     let mounted = true;
-    let stopDemo;
+    let stopDemo: (() => void) | undefined;
 
     queueMicrotask(() => {
       if (!mounted) return;

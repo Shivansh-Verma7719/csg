@@ -1,3 +1,22 @@
+import type {
+  AccessLevel,
+  AuditEntry,
+  Book,
+  BookKey,
+  Campaign,
+  Column,
+  ImportRecord,
+  Interaction,
+  InvestorRow,
+  PortalQuery,
+  Role,
+  SavedView,
+  StaffRole,
+  Task,
+  UploadRights,
+  User,
+} from "./models";
+
 /* Samara Client Solutions - prototype data. Everything here is invented.
    Column headers follow the two working masters (SCIBD domestic, SCGBD international). */
 export function createDemoData() {
@@ -10,10 +29,10 @@ export function createDemoData() {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const pick = (a) => a[Math.floor(rnd() * a.length)];
-  const chance = (p) => rnd() < p;
+  const pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
+  const chance = (p: number) => rnd() < p;
   const TODAY = new Date(2026, 9, 20);
-  const fmt = (d) =>
+  const fmt = (d: Date) =>
     d
       .toLocaleDateString("en-GB", {
         day: "2-digit",
@@ -21,15 +40,15 @@ export function createDemoData() {
         year: "numeric",
       })
       .replace(/ /g, "-");
-  const daysAgo = (n) => {
+  const daysAgo = (n: number) => {
     const d = new Date(TODAY);
     d.setDate(d.getDate() - n);
     return d;
   };
-  const daysAhead = (n) => daysAgo(-n);
+  const daysAhead = (n: number) => daysAgo(-n);
 
   // ---------- people inside Samara ----------
-  const USERS = {
+  const USERS: Record<string, User> = {
     sumeet: {
       id: "sumeet",
       name: "Sumeet Narang",
@@ -144,21 +163,21 @@ export function createDemoData() {
       mobile: "+91 98XXX 41207",
     },
   };
-  const ROLE_NAME = {
+  const ROLE_NAME: Record<Role, string> = {
     SUPER: "Super Admin",
     ADMIN: "System Admin",
     RH: "Regional Head",
     RM: "Relationship Manager",
     INVESTOR: "Investor",
   };
-  const RM_BY_REGION = {
+  const RM_BY_REGION: Record<string, string[]> = {
     West: ["riya"],
     North: ["kabir"],
     South: ["ananya"],
     East: ["ananya"],
     International: ["tanvi", "neil"],
   };
-  const CITY_REGION = {
+  const CITY_REGION: Record<string, string> = {
     Mumbai: "West",
     Pune: "West",
     Ahmedabad: "West",
@@ -462,7 +481,7 @@ export function createDemoData() {
     "",
   ];
 
-  const dom = [];
+  const dom: InvestorRow[] = [];
   let sno = 0;
   const usedCo = new Set();
   while (dom.length < 142) {
@@ -480,7 +499,8 @@ export function createDemoData() {
       status === "Existing Investor"
         ? pick(SOURCE)
         : pick(["Direct", "Referral", "Conference", "Avendus"]);
-    const held = status === "Existing Investor" ? [pick(["SCGTF", "Fund 3P", "Fund 3B"])] : [];
+    const held: string[] =
+      status === "Existing Investor" ? [pick(["SCGTF", "Fund 3P", "Fund 3B"])] : [];
     if (held.length && chance(0.3)) held.push(held[0] === "SCGTF" ? "Fund 3B" : "SCGTF");
     const commit = held.length ? Math.round((2 + rnd() * 23) * 2) / 2 : 0;
     for (let i = 0; i < n; i++) {
@@ -505,7 +525,7 @@ export function createDemoData() {
         rm1,
         rm2,
         lastUpdate: fmt(last),
-        lastUpdateDays: Math.round((TODAY - last) / 864e5),
+        lastUpdateDays: Math.round((TODAY.getTime() - last.getTime()) / 864e5),
         nextStep: chance(0.4) ? fmt(daysAhead(Math.floor(rnd() * 60))) : "",
         aim27: chance(0.3) ? "Y" : "",
         fund4: pick(["H", "M", "L", "", ""]),
@@ -582,13 +602,13 @@ export function createDemoData() {
   });
 
   // distributor RM and Riya's personal follow-up column - filled without touching the random sequence
-  const DIST_RM = {
+  const DIST_RM: Record<string, string[]> = {
     Avendus: ["Rhea Sanghvi", "Arjun Bedi"],
     "IIFL Wealth": ["Nisha Kothari", "Farhan Qureshi"],
     "Bank RM": ["Sudha Raman", "Vinay Tandon"],
   };
   dom.forEach((r, i) => {
-    r.distRm = DIST_RM[r.source] ? DIST_RM[r.source][i % 2] : "";
+    r.distRm = DIST_RM[r.source ?? ""] ? DIST_RM[r.source ?? ""][i % 2] : "";
     r.p_riya_nov26 = "";
   });
   dom
@@ -804,7 +824,7 @@ export function createDemoData() {
     "Vice President",
     "Director - Emerging Markets",
   ];
-  const intl = [];
+  const intl: InvestorRow[] = [];
   let isno = 0;
   INTL_FIRMS.forEach((firm) => {
     const n = 2 + Math.floor(rnd() * 4);
@@ -851,7 +871,7 @@ export function createDemoData() {
         rm1,
         rm2: "",
         lastUpdate: fmt(last),
-        lastUpdateDays: Math.round((TODAY - last) / 864e5),
+        lastUpdateDays: Math.round((TODAY.getTime() - last.getTime()) / 864e5),
         status: pot === "H" ? "Prospect" : chance(0.1) ? "Existing Investor" : "Prospect",
         email:
           (fn + "." + ln).toLowerCase() +
@@ -874,8 +894,13 @@ export function createDemoData() {
 
   // ---------- column definitions (headers kept from the working masters) ----------
   // access levels per role: edit | view | masked | hidden
-  const A = (SUPER, RH, RM, ADMIN) => ({ SUPER, RH, RM, ADMIN });
-  const COLS = {
+  const A = (SUPER: AccessLevel, RH: AccessLevel, RM: AccessLevel, ADMIN: AccessLevel) => ({
+    SUPER,
+    RH,
+    RM,
+    ADMIN,
+  });
+  const COLS: Record<BookKey, Column[]> = {
     domestic: [
       {
         key: "sno",
@@ -1227,7 +1252,7 @@ export function createDemoData() {
     ],
   };
 
-  const DATASETS = {
+  const DATASETS: Record<BookKey, Book> = {
     domestic: {
       key: "domestic",
       label: "India - Investors & Prospects",
@@ -1246,7 +1271,7 @@ export function createDemoData() {
     },
   };
 
-  const VIEWS = [
+  const VIEWS: SavedView[] = [
     {
       id: "v_all",
       ds: "domestic",
@@ -1307,7 +1332,7 @@ export function createDemoData() {
   ];
 
   // ---------- tasks / directives ----------
-  const TASKS = [
+  const TASKS: Task[] = [
     {
       id: "T1",
       ds: "domestic",
@@ -1395,8 +1420,9 @@ export function createDemoData() {
   ];
 
   // ---------- interactions ----------
-  const INTERACTIONS = {};
-  const addI = (rowId, obj) => (INTERACTIONS[rowId] = INTERACTIONS[rowId] || []).push(obj);
+  const INTERACTIONS: Record<string, Interaction[]> = {};
+  const addI = (rowId: string, obj: Interaction) =>
+    (INTERACTIONS[rowId] = INTERACTIONS[rowId] || []).push(obj);
   addI(nand.id, {
     date: fmt(daysAgo(6)),
     by: "sumeet",
@@ -1447,7 +1473,7 @@ export function createDemoData() {
   });
 
   // ---------- campaigns ----------
-  const CAMPAIGNS = [
+  const CAMPAIGNS: Campaign[] = [
     {
       id: "C1",
       name: "Hong Kong trip - Nov 2026",
@@ -1573,7 +1599,7 @@ export function createDemoData() {
   ];
 
   // who may upload a file, on which rows and which columns. Set by a Super Admin on the Access screen.
-  const UPLOAD = {
+  const UPLOAD: Record<StaffRole, UploadRights> = {
     SUPER: {
       on: true,
       add: true,
@@ -1608,8 +1634,10 @@ export function createDemoData() {
       max: 1000,
     },
   };
-  const SETTINGS = { personalCols: { RH: true, RM: true } };
-  const IMPORTS = [
+  const SETTINGS: { personalCols: Partial<Record<Role, boolean>> } = {
+    personalCols: { RH: true, RM: true },
+  };
+  const IMPORTS: ImportRecord[] = [
     {
       id: "IMP-0003",
       when: "08-Oct-2026 09:20",
@@ -1775,8 +1803,17 @@ export function createDemoData() {
   ];
 
   // ---------- audit trail (seed) ----------
-  const AUDIT = [];
-  const audit = (daysBack, hhmm, user, action, target, detail, oldv, newv) =>
+  const AUDIT: AuditEntry[] = [];
+  const audit = (
+    daysBack: number,
+    hhmm: string,
+    user: string,
+    action: string,
+    target: string,
+    detail: string,
+    oldv?: string,
+    newv?: string,
+  ) =>
     AUDIT.push({
       ts: fmt(daysAgo(daysBack)) + " " + hhmm,
       user,
@@ -2079,7 +2116,7 @@ export function createDemoData() {
           "Your IRR is computed on your own cash flows (first call Mar-2025). The fund IRR includes earlier closes. Both are correct - the gap narrows as the fund deploys.",
         by: "Riya Mehta",
       },
-    ],
+    ] as PortalQuery[],
   };
 
   // Keep the seeded workflow examples and sample both books for the pilot.
@@ -2090,11 +2127,12 @@ export function createDemoData() {
     ...TASKS.filter((t) => t.ds === "domestic").map((t) => t.rowId),
   ]);
   const requiredInternational = new Set(TASKS.filter((t) => t.ds === "intl").map((t) => t.rowId));
-  function pilotRows(rows, count, groups) {
+  function pilotRows(rows: InvestorRow[], count: number, groups: (InvestorRow | undefined)[][]) {
     const selected = new Set();
     for (const group of groups) {
       for (const row of group) {
         if (selected.size === count) break;
+        if (!row) continue;
         selected.add(row);
       }
     }
@@ -2126,7 +2164,7 @@ export function createDemoData() {
   // Keep directives visible in each assigned RM's book.
   for (const task of TASKS) {
     const row = DATASETS[task.ds].rows.find((r) => r.id === task.rowId);
-    if (USERS[task.to].role === "RM" && row.rm1 !== task.to) row.rm2 = task.to;
+    if (row && USERS[task.to].role === "RM" && row.rm1 !== task.to) row.rm2 = task.to;
   }
 
   return {
@@ -2155,3 +2193,5 @@ export function createDemoData() {
     RM_BY_REGION,
   };
 }
+
+export type DemoData = ReturnType<typeof createDemoData>;

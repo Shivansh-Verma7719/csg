@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import type { PortalActions, DemoContext } from "./demo-context";
 import { css, Icon, keyed } from "./ui";
 
 export function installPortal({
@@ -12,7 +14,7 @@ export function installPortal({
   state,
   toast,
   uname,
-}) {
+}: DemoContext) {
   /* Samara Client Solutions - investor portal (phone) */
   Object.assign(A, {
     p(scr, arg) {
@@ -123,13 +125,14 @@ export function installPortal({
       state.callOk = true;
       render();
     },
-  });
+  } satisfies PortalActions);
   PAGES.portal = () => {
     const P = S.PORTAL;
     const inv = P.investor;
     const scr = state.portal || "login";
-    const tot = (k) => P.holdings.reduce((a, h) => a + h[k], 0);
-    const topbar = (title, back) => (
+    const tot = (k: "nav" | "called" | "distributed" | "unfunded") =>
+      P.holdings.reduce((a, h) => a + h[k], 0);
+    const topbar = (title: string, back?: string) => (
       <div className="ptop">
         {back ? (
           <span
@@ -159,16 +162,18 @@ export function installPortal({
         )}
       </div>
     );
-    const nav = (on) => (
+    const nav = (on: string) => (
       <div className="pnav">
         {keyed(
-          [
-            ["home", <>⌂</>, "Home"],
-            ["funds", <>▲</>, "Funds"],
-            ["docs", <Icon name={128196} />, "Documents"],
-            ["updates", <Icon name={128276} />, "Updates"],
-            ["rm", <>👤</>, "Your RM"],
-          ].map(([k, i, l]) => (
+          (
+            [
+              ["home", <>⌂</>, "Home"],
+              ["funds", <>▲</>, "Funds"],
+              ["docs", <Icon name={128196} />, "Documents"],
+              ["updates", <Icon name={128276} />, "Updates"],
+              ["rm", <>👤</>, "Your RM"],
+            ] as const
+          ).map(([k, i, l]) => (
             <a
               className={on === k ? "on" : ""}
               onClick={() => {
@@ -182,7 +187,7 @@ export function installPortal({
         )}
       </div>
     );
-    const wmdoc = (name) => (
+    const wmdoc = (name: string) => (
       <div className="wmdoc">
         <div className="wmk">
           {"Prepared for "}
@@ -205,9 +210,9 @@ export function installPortal({
         Samara Capital Advisors
       </div>
     );
-    let body = "",
-      top = "",
-      bottom = "";
+    let body: ReactNode = "",
+      top: ReactNode = "",
+      bottom: ReactNode = "";
     if (scr === "login") {
       top = topbar("");
       body = (
@@ -502,7 +507,7 @@ export function installPortal({
         </>
       );
     } else if (scr === "fund") {
-      const h = P.holdings.find((x) => x.code === state.parg);
+      const h = P.holdings.find((x) => x.code === state.parg) ?? P.holdings[0];
       top = topbar(h.code, "funds");
       bottom = nav("funds");
       body = (
@@ -633,7 +638,7 @@ export function installPortal({
         </>
       );
     } else if (scr === "doc") {
-      const d = P.docs[state.parg];
+      const d = P.docs[Number(state.parg ?? 0)];
       top = topbar("", "docs");
       bottom = nav("docs");
       body = (

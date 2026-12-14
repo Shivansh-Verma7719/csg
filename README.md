@@ -13,23 +13,23 @@ npm run dev
 
 Open `http://localhost:3000` and pick a persona. The top strip switches personas. **Reset demo** resets the saved browser data. Open `/design` for the Samara design reference.
 
-`npm run build` creates the static site in `out/`. When serving the raw export with a file server, open `/design.html` for the design reference.
+`npm run typecheck` checks the TypeScript code. `npm run build` creates the production build in `.next/`. Run `npm start` to preview that build locally. The app prerenders both routes and runs the prototype interactions in the browser.
 
 ## Deploy on Vercel
 
-Use the repository root as the project’s Root Directory. `vercel.json` builds the app and serves `out/`. Enable Deployment Protection for the internal demo. The built pages carry `noindex, nofollow`. When deploying from the CLI, `.vercelignore` excludes the original handoff prototype, screenshots and requirements files from the upload.
+Import the repository from its root. Vercel auto-detects Next.js and uses the framework defaults. Enable Deployment Protection for the internal demo. The built pages carry `noindex, nofollow`.
 
 ## How the code is laid out
 
 | Path | What it holds |
 | --- | --- |
 | `app/` | Next.js routes, page metadata, and the original Samara style tokens and CSS |
-| `src/prototype/demo.jsx` | Client-side session, navigation, persona and access rules, investor grid and its actions |
-| `src/prototype/staff.jsx` | Home, investor card, tasks, campaigns, documents, access, audit log, MIS, users, and RM phone |
-| `src/prototype/workbooks.jsx` | Excel and CSV dry run, import and undo, workbook export and restore, personal columns, and scripted follow-up |
-| `src/prototype/portal.jsx` | Investor portal |
-| `src/prototype/data.js` | Seeded dummy data |
-| `src/prototype/snapshot.js` | Browser persistence format and Excel restore validation |
+| `components/demo.tsx` | Client-side session, navigation, persona and access rules, investor grid and its actions |
+| `components/staff.tsx` | Home, investor card, tasks, campaigns, documents, access, audit log, MIS, users, and RM phone |
+| `components/workbooks.tsx` | Excel and CSV dry run, import and undo, workbook export and restore, personal columns, and scripted follow-up |
+| `components/portal.tsx` | Investor portal |
+| `lib/data.ts` | Seeded dummy data |
+| `lib/snapshot.ts` | Browser persistence format and Excel restore validation |
 | `prototype/`, `screens/`, `SAMARA_CSG_PRD.md`, and the PRD PDF | Reference materials from the original handoff |
 
 The demo keeps the original hash URLs. All data and actions run in the browser. The persona controls demonstrate how the roles work. Live authentication, mail and document services are simulated.

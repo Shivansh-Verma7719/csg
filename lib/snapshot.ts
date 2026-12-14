@@ -1,3 +1,6 @@
+import type { DemoData } from "./data";
+import type { Book, BookKey, SheetRow } from "./models";
+
 const snapshotFields = [
   "USERS",
   "TASKS",
@@ -12,19 +15,28 @@ const snapshotFields = [
   "IMPORTS",
   "SCRIPTS",
   "TEMPLATES",
-];
-const bookKeys = ["domestic", "intl"];
-const roles = ["SUPER", "ADMIN", "RH", "RM", "INVESTOR"];
+] as const;
+const bookKeys = ["domestic", "intl"] as const;
+const roles = ["SUPER", "ADMIN", "RH", "RM", "INVESTOR"] as const;
 export const snapshotSheet = "Restore snapshot";
 
-export function snapshot(data) {
-  const fields = Object.fromEntries(snapshotFields.map((key) => [key, data[key]]));
+type SnapshotField = (typeof snapshotFields)[number];
+export type Snapshot = Pick<DemoData, SnapshotField> & {
+  ds: Record<BookKey, Pick<Book, "rows" | "cols">>;
+  PORTAL_Q: DemoData["PORTAL"]["queries"];
+};
+
+export function snapshot(data: DemoData): Snapshot {
+  const fields = Object.fromEntries(snapshotFields.map((key) => [key, data[key]])) as Pick<
+    DemoData,
+    SnapshotField
+  >;
   const ds = Object.fromEntries(
     bookKeys.map((key) => {
       const { rows, cols } = data.DATASETS[key];
       return [key, { rows, cols }];
     }),
-  );
+  ) as Snapshot["ds"];
   return {
     ...fields,
     ds,
@@ -32,26 +44,28 @@ export function snapshot(data) {
   };
 }
 
-export function applySnapshot(data, saved) {
+export function applySnapshot(data: DemoData, saved: Snapshot) {
   for (const key of bookKeys) {
     Object.assign(data.DATASETS[key], saved.ds[key]);
   }
-  for (const key of snapshotFields) {
-    if (saved[key] !== undefined) data[key] = saved[key];
-  }
+  const restorable: Pick<DemoData, SnapshotField> = data;
+  const restoreField = <K extends SnapshotField>(key: K) => {
+    if (saved[key] !== undefined) restorable[key] = saved[key];
+  };
+  snapshotFields.forEach(restoreField);
   data.PORTAL.queries = saved.PORTAL_Q;
   data.PORTAL.investor =
     data.DATASETS.domestic.rows.find((row) => row.id === data.PORTAL.investor.id) ??
     data.PORTAL.investor;
 }
 
-export function isDemoEmail(value) {
+export function isDemoEmail(value: unknown): value is string {
   return typeof value === "string" && /^[^@\s]+@[^@\s]+\.example$/i.test(value);
 }
 
-export function snapshotRows(data) {
+export function snapshotRows(data: DemoData): SheetRow[] {
   const json = JSON.stringify(snapshot(data));
-  const chunks = json.match(/[\s\S]{1,12000}/g);
+  const chunks = json.match(/[\s\S]{1,12000}/g) ?? [];
   return [
     ["Samara CSG browser backup", 1],
     ["Part", "Data"],
@@ -59,9 +73,9 @@ export function snapshotRows(data) {
   ];
 }
 
-const record = (item) => item !== null && typeof item === "object" && !Array.isArray(item);
+const record = (item: unknown) => item !== null && typeof item === "object" && !Array.isArray(item);
 
-export function readSnapshot(rows, currentUser, demo) {
+export function readSnapshot(rows: SheetRow[], currentUser: string, demo: DemoData): Snapshot {
   const [, version] = rows[0] ?? [];
   const parts = rows.slice(2);
   if (
@@ -72,7 +86,7 @@ export function readSnapshot(rows, currentUser, demo) {
   )
     throw new Error("Choose a full workbook exported by this version of the prototype.");
 
-  const saved = JSON.parse(parts.map(([, chunk]) => chunk).join(""));
+  const saved = JSON.parse(parts.map(([, chunk]) => chunk).join("")) as Snapshot;
   if (!record(saved?.USERS) || saved.USERS[currentUser]?.role !== "SUPER") {
     throw new Error("The workbook must include your Super Admin persona.");
   }
@@ -88,7 +102,7 @@ export function readSnapshot(rows, currentUser, demo) {
     "SCRIPTS",
     "TEMPLATES",
     "PORTAL_Q",
-  ];
+  ] as const;
   const validUsers = Object.entries(saved.USERS).every(
     ([key, user]) =>
       user?.id === key &&

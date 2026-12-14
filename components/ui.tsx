@@ -1,6 +1,7 @@
-import { Children, cloneElement } from "react";
+import { Children, cloneElement, isValidElement } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
-export function css(declarations) {
+export function css(declarations: string): CSSProperties {
   return Object.fromEntries(
     declarations
       .split(";")
@@ -13,19 +14,23 @@ export function css(declarations) {
   );
 }
 
-export function keyed(children, separator) {
+export function keyed(children: ReactNode, separator?: string) {
   const nodes = Children.toArray(children);
   return separator ? nodes.flatMap((node, index) => (index ? [separator, node] : [node])) : nodes;
 }
 
-export function childrenOr(children, fallback) {
+export function childrenOr(children: ReactNode[], fallback: ReactNode) {
   return children.length ? children : fallback;
 }
 
-export function DemoSelect({ children, ...props }) {
-  let defaultValue;
+export function DemoSelect({ children, ...props }: ComponentProps<"select">) {
+  let defaultValue: ComponentProps<"select">["defaultValue"];
   const options = Children.map(children, (option) => {
-    if (!option?.props || !Object.hasOwn(option.props, "selected")) return option;
+    if (
+      !isValidElement<ComponentProps<"option">>(option) ||
+      !Object.hasOwn(option.props, "selected")
+    )
+      return option;
     const { value, children: label } = option.props;
     if (option.props.selected) defaultValue = value ?? Children.toArray(label).join("");
     return cloneElement(option, { selected: undefined });
@@ -82,7 +87,7 @@ const iconShapes = {
   ),
 };
 
-export function Icon({ name }) {
+export function Icon({ name }: { name: keyof typeof iconShapes }) {
   return (
     <svg
       aria-hidden="true"

@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import "./tokens.css";
 import "./app.css";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: {
     default: "Samara Capital - Client Solutions Group",
     template: "%s | Samara Capital - Client Solutions Group",
@@ -10,7 +12,7 @@ export const metadata = {
   icons: { icon: "/favicon.png" },
 };
 
-export default function Layout({ children }) {
+export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>

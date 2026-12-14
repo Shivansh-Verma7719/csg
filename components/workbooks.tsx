@@ -1,6 +1,24 @@
+import type { ReactNode } from "react";
+import type {
+  CellValue,
+  Column,
+  ImportRecord,
+  InvestorRow,
+  Sheet,
+  SheetDescription,
+  SheetRow,
+  UploadRights,
+} from "../lib/models";
+import type { WorkbookActions, DemoContext, DryRun, ImportState } from "./demo-context";
 import { childrenOr, css, DemoSelect, keyed } from "./ui";
-import XLSX from "./sheetjs.cjs";
-import { applySnapshot, isDemoEmail, readSnapshot, snapshotRows, snapshotSheet } from "./snapshot";
+import XLSX from "../lib/vendor/sheetjs.cjs";
+import {
+  applySnapshot,
+  isDemoEmail,
+  readSnapshot,
+  snapshotRows,
+  snapshotSheet,
+} from "../lib/snapshot";
 
 export function installDataIO({
   $,
@@ -28,7 +46,7 @@ export function installDataIO({
   state,
   toast,
   uname,
-}) {
+}: DemoContext) {
   /* Samara Client Solutions - Excel in, Excel out; personal columns; follow-up from an agreed script.
      Asks from the 10-Dec working session:
      1. a person keeps his own follow-up column, marks Y, and mails each person from a fixed script
@@ -36,21 +54,30 @@ export function installDataIO({
      3. a Super Admin can take the whole database out as one Excel workbook - no lock-in */
 
   // ---------------- upload rights ----------------
-  const upRight = () =>
-    S.UPLOAD[role()] || {
-      on: false,
-    };
-  const norm = (s) =>
+  const upRight = (): UploadRights => {
+    const activeRole = role();
+    return activeRole !== "INVESTOR"
+      ? S.UPLOAD[activeRole]
+      : {
+          on: false,
+          add: false,
+          cols: "edit",
+          rows: "",
+          colText: "",
+          max: 0,
+        };
+  };
+  const norm = (s: unknown) =>
     String(s == null ? "" : s)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "");
-  function mayUploadCol(c) {
+  function mayUploadCol(c: Column) {
     if (c.system || c.key === "sno" || c.key === "email") return false; // email is the key, S.No. and Last Update belong to the system
     if (c.owner) return c.owner === me().id;
     const m = upRight().cols;
     return m === "all" ? true : m === "nonconf" ? !c.confidential : colLevel(c) === "edit";
   }
-  const colRight = (c) =>
+  const colRight = (c: Column) =>
     c.key === "email"
       ? ["key", "Key - finds the investor"]
       : c.system || c.key === "sno"
@@ -67,7 +94,7 @@ export function installDataIO({
             ];
 
   // ---------------- access screen: two tabs ----------------
-  function personalTab(ro) {
+  function personalTab(ro: boolean) {
     const cols = Object.values(S.DATASETS).flatMap((d) =>
       d.cols
         .filter((c) => c.owner)
@@ -85,7 +112,7 @@ export function installDataIO({
             follow-up" with a Y against the people to chase. It is not a change to the master.
           </p>{" "}
           {keyed(
-            ["RH", "RM"].map((r) => (
+            (["RH", "RM"] as const).map((r) => (
               <div className="conf-row">
                 <div>
                   <b>{S.ROLE_NAME[r]}s</b>
@@ -142,13 +169,13 @@ export function installDataIO({
                           : "Owner and Super Admins"}
                       </td>
                       <td className="num">{d.rows.filter((r) => r[c.key]).length}</td>
-                      <td className="num">{scopeRows(d.key, S.USERS[c.owner]).length}</td>
+                      <td className="num">{scopeRows(d.key, S.USERS[c.owner ?? ""]).length}</td>
                       <td className="mono small">{c.created || ""}</td>
                     </tr>
                   )),
                 ),
                 <tr>
-                  <td colSpan="7" className="muted">
+                  <td colSpan={7} className="muted">
                     No personal columns yet.
                   </td>
                 </tr>,
@@ -159,7 +186,7 @@ export function installDataIO({
       </div>
     );
   }
-  function uploadTab(ro) {
+  function uploadTab(ro: boolean) {
     return (
       <>
         <div className="card pad0">
@@ -174,7 +201,7 @@ export function installDataIO({
                 <th className="num">Rows per file</th>
               </tr>{" "}
               {keyed(
-                ["SUPER", "ADMIN", "RH", "RM"].map((r) => {
+                (["SUPER", "ADMIN", "RH", "RM"] as const).map((r) => {
                   const u = S.UPLOAD[r];
                   return (
                     <tr>
@@ -227,12 +254,16 @@ export function installDataIO({
   }
 
   // ---------------- file reading and the dry run ----------------
-  const impState = () =>
+  const impState = (): ImportState =>
     state.imp ||
     (state.imp = {
       step: 1,
       ds: state.ds || "domestic",
-      tab: role() === "SUPER" ? "in" : "in",
+      tab: "in",
+      heads: [],
+      map: [],
+      body: [],
+      rowNumbers: [],
     });
   function impSample() {
     const k = impState().ds,
@@ -265,8 +296,8 @@ export function installDataIO({
           "Fax",
         ];
     const byLabel = Object.fromEntries(ds.cols.map((c) => [c.label, c]));
-    const line = (r) => heads.map((h) => (byLabel[h] ? cellText(r, byLabel[h]) : ""));
-    const set = (a, h, v) => {
+    const line = (r: InvestorRow) => heads.map((h) => (byLabel[h] ? cellText(r, byLabel[h]) : ""));
+    const set = (a: string[], h: string, v: string) => {
       a[heads.indexOf(h)] = v;
       return a;
     };
@@ -325,7 +356,7 @@ export function installDataIO({
       aoa: out,
     };
   }
-  function impLoad(name, aoa, firstRow = 1) {
+  function impLoad(name: string, aoa: SheetRow[], firstRow = 1) {
     if (!upRight().on) return;
     const I = impState(),
       ds = S.DATASETS[I.ds];
@@ -334,7 +365,7 @@ export function installDataIO({
       .filter(({ cells }) => cells.some((value) => String(value ?? "").trim()));
     aoa = nonblank.map((row) => row.cells);
     const heads = (aoa[0] || []).map((h) => String(h).trim());
-    const byNorm = {};
+    const byNorm: Record<string, Column> = {};
     ds.cols.forEach((c) => {
       byNorm[norm(c.label)] = c;
       byNorm[norm(c.key)] = c;
@@ -374,7 +405,7 @@ export function installDataIO({
     });
     const ei = I.map.findIndex((c) => c && c.key === "email");
     const seen = Object.create(null);
-    const D = (I.dry = {
+    const D: DryRun = (I.dry = {
       changes: [],
       adds: [],
       rejects: [],
@@ -383,7 +414,7 @@ export function installDataIO({
       rowsChanged: 0,
     });
     const users = Object.values(S.USERS).filter((u) => u.role !== "INVESTOR");
-    const check = (c, v) => {
+    const check = (c: Column, v: string): [CellValue | null, string?] => {
       // returns [storedValue, error]
       if (c.type === "yn") {
         const x = v.toUpperCase();
@@ -392,11 +423,11 @@ export function installDataIO({
           : [null, `${c.label} must be Y, YY, N or blank - found "${v}"`];
       }
       if (c.type === "select")
-        return v === "" || c.options.includes(v)
+        return v === "" || c.options?.includes(v)
           ? [v]
           : [
               null,
-              `${c.label} must be one of ${c.options.filter(Boolean).join(", ")} - found "${v}"`,
+              `${c.label} must be one of ${(c.options ?? []).filter(Boolean).join(", ")} - found "${v}"`,
             ];
       if (c.type === "num")
         return v === "" || Number.isFinite(Number(v))
@@ -454,8 +485,8 @@ export function installDataIO({
           who,
           why: "New investor. Your role can update investors but cannot add one. Ask a Super Admin or the System Admin.",
         });
-      const cells = [],
-        skip = [];
+      const cells: DryRun["adds"][number]["cells"] = [],
+        skip: Column[] = [];
       let bad = "";
       I.map.forEach((c, j) => {
         if (!c || c.key === "email" || bad) return;
@@ -465,15 +496,15 @@ export function installDataIO({
           return;
         if (!mayUploadCol(c)) return skip.push(c);
         const [val, err] = check(c, v);
-        if (err) {
-          bad = err;
+        if (val === null) {
+          bad = err ?? "Invalid value";
           return;
         }
         cells.push({
           c,
           old,
           val,
-          show: c.type === "user" ? uname(val) : String(val),
+          show: c.type === "user" ? uname(String(val)) : String(val),
         });
       });
       if (bad)
@@ -490,7 +521,7 @@ export function installDataIO({
         s.n++;
       });
       if (!row) {
-        const has = (k) => cells.some((x) => x.c.key === k && x.val !== "");
+        const has = (k: string) => cells.some((x) => x.c.key === k && x.val !== "");
         if (!has("company") || !(dom ? has("name") : has("first") && has("last")))
           return D.rejects.push({
             xl,
@@ -565,7 +596,7 @@ export function installDataIO({
       impLoad(s.name, s.aoa);
     },
     async impFile(input) {
-      const file = input.files[0];
+      const file = input.files?.[0];
       if (!file || !upRight().on) return;
       const I = impState();
       const user = me().id;
@@ -602,14 +633,14 @@ export function installDataIO({
       const I = impState(),
         ds = S.DATASETS[I.ds];
       const cols = ds.cols.filter((c) => c.key === "email" || mayUploadCol(c));
-      cols.sort((a, b) => (b.key === "email") - (a.key === "email"));
-      const eg = (c) =>
+      cols.sort((a, b) => Number(b.key === "email") - Number(a.key === "email"));
+      const eg = (c: Column) =>
         c.key === "email"
           ? "nandini@vasudhatrust.example"
           : c.type === "yn"
             ? "Y"
             : c.type === "select"
-              ? c.options.find(Boolean)
+              ? (c.options?.find(Boolean) ?? "")
               : c.type === "num"
                 ? "7.5"
                 : c.type === "date"
@@ -619,13 +650,13 @@ export function installDataIO({
                     : c.key === "mobile"
                       ? "+91 98XXX 41207"
                       : "Text";
-      const how = (c) =>
+      const how = (c: Column) =>
         c.key === "email"
           ? "The investor's email. It finds the row; it is not changed by an upload."
           : c.type === "yn"
             ? "Y, YY, N or blank"
             : c.type === "select"
-              ? "One of: " + c.options.filter(Boolean).join(", ")
+              ? "One of: " + (c.options ?? []).filter(Boolean).join(", ")
               : c.type === "num"
                 ? "A number, no commas"
                 : c.type === "date"
@@ -665,7 +696,8 @@ export function installDataIO({
         ds = S.DATASETS[I.ds],
         D = I.dry,
         dom = I.ds === "domestic";
-      const undo = {
+      if (!D || !I.file) return;
+      const undo: NonNullable<ImportRecord["undo"]> = {
         cells: [],
         added: [],
       };
@@ -682,7 +714,10 @@ export function installDataIO({
       });
       D.adds.forEach((a) => {
         const sno = Math.max(...ds.rows.map((r) => r.sno)) + 1;
-        const r = {
+        const r: InvestorRow = {
+          company: "",
+          name: "",
+          region: "",
           id: (dom ? "D" : "I") + "n" + Date.now() + sno,
           sno,
           email: a.email,
@@ -696,7 +731,7 @@ export function installDataIO({
           if (r[c.key] === undefined) r[c.key] = "";
         });
         a.cells.forEach((x) => (r[x.c.key] = x.val));
-        if (dom) r.region = S.CITY_REGION[r.location] || "";
+        if (dom) r.region = S.CITY_REGION[r.location ?? ""] || "";
         else {
           r.region = "International";
           r.name = r.first + " " + r.last;
@@ -733,11 +768,12 @@ export function installDataIO({
       const im = S.IMPORTS.find((x) => x.id === id);
       if (!im || !im.undo || im.undone || (role() !== "SUPER" && im.by !== me().id)) return;
       const ds = S.DATASETS[im.ds];
-      im.undo.cells.forEach(([rid, k, v]) => {
+      const undo = im.undo;
+      undo.cells.forEach(([rid, k, v]) => {
         const r = ds.rows.find((x) => x.id === rid);
         if (r) r[k] = v;
       });
-      ds.rows = ds.rows.filter((r) => !im.undo.added.includes(r.id));
+      ds.rows = ds.rows.filter((r) => !undo.added.includes(r.id));
       im.undone = true;
       logAudit(
         "Import undone",
@@ -778,7 +814,7 @@ export function installDataIO({
       render();
     },
     async loadRestore(input) {
-      const file = input.files[0];
+      const file = input.files?.[0];
       if (!file || role() !== "SUPER") return;
       const I = impState();
       const user = me().id;
@@ -802,7 +838,7 @@ export function installDataIO({
         I.backup = { name: file.name, saved };
       } catch (error) {
         if (!active()) return;
-        I.restoreError = error.message || "The workbook could not be read.";
+        I.restoreError = error instanceof Error ? error.message : "The workbook could not be read.";
       }
       if (active()) render();
     },
@@ -824,7 +860,7 @@ export function installDataIO({
       const col = key ? ds.cols.find((c) => c.key === key) : null;
       if (key && col?.owner !== me().id) return;
       let rows = col
-        ? scopeRows(state.ds).filter((r) => ["Y", "YY"].includes(r[key]))
+        ? scopeRows(state.ds).filter((r) => ["Y", "YY"].includes(String(r[col.key])))
         : scopeRows(state.ds).filter((r) => state.sel.has(r.id));
       if (!rows.length)
         return toast(
@@ -906,7 +942,7 @@ export function installDataIO({
                               placeholder={
                                 "A line only for " + esc(rowName(r).split(" ")[0]) + " (optional)"
                               }
-                              defaultValue={esc(state.fu.lines[r.id] || "")}
+                              defaultValue={esc(state.fu?.lines[r.id] || "")}
                               onFocus={() => {
                                 A.fuAt(r.id);
                               }}
@@ -996,9 +1032,9 @@ export function installDataIO({
     },
     fuMerge(r) {
       const F = state.fu,
-        sc = S.SCRIPTS.find((x) => x.id === F.script),
-        line = (F.lines[r.id] || "").trim();
-      const m = (s) =>
+        sc = S.SCRIPTS.find((x) => x.id === F?.script) ?? S.SCRIPTS[0],
+        line = (F?.lines[r.id] || "").trim();
+      const m = (s: string) =>
         s
           .replace("{{personal_line}}\n\n", line ? line + "\n\n" : "")
           .replace(/{{first_name}}/g, rowName(r).split(" ")[0])
@@ -1012,10 +1048,12 @@ export function installDataIO({
       };
     },
     fuShow() {
-      const F = state.fu,
-        sc = S.SCRIPTS.find((x) => x.id === F.script),
-        r = S.DATASETS[state.ds].rows.find((x) => x.id === F.at),
-        mm = A.fuMerge(r);
+      const F = state.fu;
+      if (!F) return;
+      const sc = S.SCRIPTS.find((x) => x.id === F.script);
+      const r = S.DATASETS[state.ds].rows.find((x) => x.id === F.at);
+      if (!sc || !r) return;
+      const mm = A.fuMerge(r);
       $("#fusub").value = mm.subject;
       $("#fuprev").textContent = mm.body;
       $("#fufor").textContent =
@@ -1026,27 +1064,33 @@ export function installDataIO({
         `${F.ids.filter((i) => (F.lines[i] || "").trim()).length} of ${F.ids.length} have a line of their own`;
     },
     fuAt(id) {
+      if (!state.fu) return;
       state.fu.at = id;
       document
-        .querySelectorAll(".recip .r")
+        .querySelectorAll<HTMLElement>(".recip .r")
         .forEach((e) => e.classList.toggle("on", e.dataset.id === id));
       A.fuShow();
     },
     fuLine(id, v) {
+      if (!state.fu) return;
       state.fu.lines[id] = v;
       A.fuShow();
     },
     fuScript(id) {
+      if (!state.fu) return;
       state.fu.script = id;
       A.fuShow();
     },
     fuSend() {
-      const F = state.fu,
-        ds = S.DATASETS[state.ds],
-        sc = S.SCRIPTS.find((x) => x.id === F.script);
+      const F = state.fu;
+      if (!F) return;
+      const ds = S.DATASETS[state.ds];
+      const sc = S.SCRIPTS.find((x) => x.id === F.script);
+      if (!sc) return;
       const own = F.ids.filter((i) => (F.lines[i] || "").trim()).length;
       F.ids.forEach((id) => {
         const r = ds.rows.find((x) => x.id === id);
+        if (!r) return;
         (S.INTERACTIONS[id] = S.INTERACTIONS[id] || []).unshift({
           date: S.fmt(S.TODAY),
           by: me().id,
@@ -1075,32 +1119,35 @@ export function installDataIO({
       );
       render();
     },
-  });
+  } satisfies WorkbookActions);
 
   // ---------------- the whole database as one workbook ----------------
-  function fullBook(why) {
-    const book = (d) =>
-      [
-        ["Row id"].concat(
-          d.cols.map((c) => c.label + (c.owner ? " [personal - " + uname(c.owner) + "]" : "")),
-        ),
-      ].concat(
-        d.rows.map((r) =>
-          [r.id].concat(
-            d.cols.map((c) =>
-              c.type === "num" && r[c.key] !== "" && r[c.key] != null ? +r[c.key] : cellText(r, c),
-            ),
+  function fullBook(why: string): Sheet[] {
+    const book = (d: { cols: Column[]; rows: InvestorRow[] }): SheetRow[] =>
+      (
+        [
+          ["Row id"].concat(
+            d.cols.map((c) => c.label + (c.owner ? " [personal - " + uname(c.owner) + "]" : "")),
           ),
-        ),
+        ] as SheetRow[]
+      ).concat(
+        d.rows.map((r) => [
+          r.id,
+          ...d.cols.map((c) =>
+            c.type === "num" && r[c.key] !== "" && r[c.key] != null
+              ? Number(r[c.key])
+              : cellText(r, c),
+          ),
+        ]),
       );
-    const inv = (id) => {
+    const inv = (id: string) => {
       for (const d of Object.values(S.DATASETS)) {
         const r = d.rows.find((x) => x.id === id);
         if (r) return rowName(r) + " - " + r.company;
       }
       return "";
     };
-    const T = [
+    const T: SheetDescription[] = [
       [
         "India SCIBD",
         book(S.DATASETS.domestic),
@@ -1131,21 +1178,23 @@ export function installDataIO({
       ],
       [
         "Column access",
-        [
+        (
           [
-            "Book",
-            "Column",
-            "Type",
-            "Restricted",
-            "Personal - owner",
-            "Personal - visible to",
-            "Super Admin",
-            "Regional Head",
-            "Relationship Manager",
-            "System Admin",
-            "Named exceptions",
-          ],
-        ].concat(
+            [
+              "Book",
+              "Column",
+              "Type",
+              "Restricted",
+              "Personal - owner",
+              "Personal - visible to",
+              "Super Admin",
+              "Regional Head",
+              "Relationship Manager",
+              "System Admin",
+              "Named exceptions",
+            ],
+          ] as SheetRow[]
+        ).concat(
           Object.values(S.DATASETS).flatMap((d) =>
             d.cols.map((c) => [
               d.short,
@@ -1171,8 +1220,12 @@ export function installDataIO({
       ],
       [
         "Upload rights",
-        [["Role", "May upload", "Rows", "Columns", "May add investors", "Rows per file"]].concat(
-          ["SUPER", "ADMIN", "RH", "RM"].map((r) => [
+        (
+          [
+            ["Role", "May upload", "Rows", "Columns", "May add investors", "Rows per file"],
+          ] as SheetRow[]
+        ).concat(
+          (["SUPER", "ADMIN", "RH", "RM"] as const).map((r) => [
             S.ROLE_NAME[r],
             S.UPLOAD[r].on ? "Yes" : "No",
             S.UPLOAD[r].rows,
@@ -1186,20 +1239,22 @@ export function installDataIO({
       ],
       [
         "Tasks",
-        [
+        (
           [
-            "Task id",
-            "Row id",
-            "Investor",
-            "What",
-            "From",
-            "To",
-            "Due",
-            "Status",
-            "Product",
-            "Created",
-          ],
-        ].concat(
+            [
+              "Task id",
+              "Row id",
+              "Investor",
+              "What",
+              "From",
+              "To",
+              "Due",
+              "Status",
+              "Product",
+              "Created",
+            ],
+          ] as SheetRow[]
+        ).concat(
           S.TASKS.map((t) => [
             t.id,
             t.rowId,
@@ -1236,22 +1291,24 @@ export function installDataIO({
       ],
       [
         "Campaigns",
-        [
+        (
           [
-            "Campaign id",
-            "Name",
-            "Book",
-            "Column",
-            "Owner",
-            "Criteria",
-            "Window",
-            "Status",
-            "Sent",
-            "Opened",
-            "Replied",
-            "Bounced",
-          ],
-        ].concat(
+            [
+              "Campaign id",
+              "Name",
+              "Book",
+              "Column",
+              "Owner",
+              "Criteria",
+              "Window",
+              "Status",
+              "Sent",
+              "Opened",
+              "Replied",
+              "Bounced",
+            ],
+          ] as SheetRow[]
+        ).concat(
           S.CAMPAIGNS.map((c) => [
             c.id,
             c.name,
@@ -1280,20 +1337,22 @@ export function installDataIO({
       ],
       [
         "Documents",
-        [
+        (
           [
-            "Document id",
-            "Name",
-            "Type",
-            "Date",
-            "Audience",
-            "Watermark",
-            "Restricted",
-            "Opened",
-            "Downloads",
-            "Owner",
-          ],
-        ].concat(
+            [
+              "Document id",
+              "Name",
+              "Type",
+              "Date",
+              "Audience",
+              "Watermark",
+              "Restricted",
+              "Opened",
+              "Downloads",
+              "Owner",
+            ],
+          ] as SheetRow[]
+        ).concat(
           S.DOCUMENTS.map((d) => [
             d.id,
             d.name,
@@ -1326,21 +1385,23 @@ export function installDataIO({
       ],
       [
         "Import log",
-        [
+        (
           [
-            "Import id",
-            "When",
-            "By",
-            "Book",
-            "File",
-            "Rows read",
-            "Cells changed",
-            "Investors added",
-            "Rows rejected",
-            "Note",
-            "Undone",
-          ],
-        ].concat(
+            [
+              "Import id",
+              "When",
+              "By",
+              "Book",
+              "File",
+              "Rows read",
+              "Cells changed",
+              "Investors added",
+              "Rows rejected",
+              "Note",
+              "Undone",
+            ],
+          ] as SheetRow[]
+        ).concat(
           S.IMPORTS.map((i) => [
             i.id,
             i.when,
@@ -1376,20 +1437,22 @@ export function installDataIO({
         "When, Who",
       ],
     ];
-    const readme = [
-      ["Samara Capital Group - Client Solutions Group"],
-      ["Full export of the database. Strictly Confidential. Not for Distribution."],
-      [],
-      ["Taken by", me().name],
-      ["Taken on", nowStamp()],
-      ["Reason", why],
-      [],
+    const readme: SheetRow[] = (
       [
-        "This workbook contains human-readable tables and a Restore snapshot sheet. For a full restore, use Restore backup in the prototype. The tables can be edited in Excel or imported into another system independently.",
-      ],
-      [],
-      ["Sheet", "Rows", "What it holds", "Key"],
-    ].concat(
+        ["Samara Capital Group - Client Solutions Group"],
+        ["Full export of the database. Strictly Confidential. Not for Distribution."],
+        [],
+        ["Taken by", me().name],
+        ["Taken on", nowStamp()],
+        ["Reason", why],
+        [],
+        [
+          "This workbook contains human-readable tables and a Restore snapshot sheet. For a full restore, use Restore backup in the prototype. The tables can be edited in Excel or imported into another system independently.",
+        ],
+        [],
+        ["Sheet", "Rows", "What it holds", "Key"],
+      ] as SheetRow[]
+    ).concat(
       T.map(([n, aoa, what, key]) => [n, aoa.length - 1, what, key]),
       [
         [
@@ -1400,7 +1463,7 @@ export function installDataIO({
         ],
       ],
     );
-    return [["Read me", readme]].concat(T.map(([n, aoa]) => [n, aoa]));
+    return [["Read me", readme], ...T.map(([n, aoa]): Sheet => [n, aoa])];
   }
 
   // ---------------- page ----------------
@@ -1429,7 +1492,7 @@ export function installDataIO({
             [2, "Check - nothing is written"],
             [3, "Imported"],
           ].map(([n, l]) => (
-            <div className={I.step === n ? "on" : I.step > n ? "done" : ""}>
+            <div className={I.step === n ? "on" : I.step > Number(n) ? "done" : ""}>
               <b>{n}</b>
               {l}
             </div>
@@ -1437,7 +1500,7 @@ export function installDataIO({
         )}
       </div>
     );
-    let body = "";
+    let body: ReactNode = "";
     if (tab === "in" && I.step === 1)
       body = (
         <>
@@ -1585,9 +1648,10 @@ export function installDataIO({
       );
     if (tab === "in" && I.step === 2) {
       const D = I.dry;
+      if (!D) return page("#data", <p>Import preview unavailable.</p>);
       const sk = Object.entries(D.skipped);
       const nsk = sk.reduce((a, [, s]) => a + s.n, 0);
-      const mask = (c, v) =>
+      const mask = (c: Column | undefined, v: CellValue) =>
         colLevel(c) === "masked" && v ? (
           <span className="muted">••••••</span>
         ) : (
@@ -1716,7 +1780,7 @@ export function installDataIO({
                           )),
                         ),
                         <tr>
-                          <td colSpan="3" className="muted">
+                          <td colSpan={3} className="muted">
                             No row was rejected.
                           </td>
                         </tr>,
@@ -1792,7 +1856,7 @@ export function installDataIO({
                       ""
                     ) : (
                       <tr>
-                        <td colSpan="5" className="muted">
+                        <td colSpan={5} className="muted">
                           Nothing in the file differs from the book.
                         </td>
                       </tr>
@@ -1834,7 +1898,8 @@ export function installDataIO({
       );
     }
     if (tab === "in" && I.step === 3) {
-      const im = S.IMPORTS.find((x) => x.id === I.last) || {};
+      const im = S.IMPORTS.find((x) => x.id === I.last);
+      if (!im) return page("#data", <p>Import record unavailable.</p>);
       body = (
         <>
           {steps}
@@ -2061,7 +2126,7 @@ export function installDataIO({
                   ),
                 ),
                 <tr>
-                  <td colSpan="11" className="muted">
+                  <td colSpan={11} className="muted">
                     No file loaded yet.
                   </td>
                 </tr>,

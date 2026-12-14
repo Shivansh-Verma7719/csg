@@ -1,18 +1,32 @@
+import type { ReactNode } from "react";
+import type { DemoActions, DemoContext, DemoState, DemoView } from "./demo-context";
+import type {
+  AccessLevel,
+  Book,
+  BookKey,
+  Column,
+  InvestorRow,
+  Role,
+  Sheet,
+  User,
+} from "../lib/models";
+
 import { css, DemoSelect, Icon, keyed } from "./ui";
-import { createDemoData } from "./data";
+import { createDemoData } from "../lib/data";
 import { installDataIO } from "./workbooks";
 import { installStaffPages } from "./staff";
 import { installPortal } from "./portal";
-import XLSX from "./sheetjs.cjs";
-import { applySnapshot, isDemoEmail, snapshot } from "./snapshot";
+import XLSX from "../lib/vendor/sheetjs.cjs";
+import { applySnapshot, isDemoEmail, snapshot } from "../lib/snapshot";
 
-export function startDemo(update) {
+export function startDemo(update: (patch: DemoView) => void) {
   /* Samara Client Solutions - prototype core: state, access model, grid, router */
   const S = createDemoData();
-  const PAGES = {};
-  const $ = (s) => document.querySelector(s);
-  const esc = (value) => String(value ?? "");
-  const rowName = (row) => row.name || row.first + " " + row.last;
+  const PAGES: DemoContext["PAGES"] = {};
+  const $: DemoContext["$"] = <T extends HTMLElement = HTMLInputElement>(s: string) =>
+    document.querySelector<T>(s)!;
+  const esc: DemoContext["esc"] = (value) => String(value ?? "");
+  const rowName: DemoContext["rowName"] = (row) => row.name || row.first + " " + row.last;
   const nowStamp = () => {
     const d = new Date();
     return (
@@ -23,9 +37,9 @@ export function startDemo(update) {
       String(d.getMinutes()).padStart(2, "0")
     );
   };
-  const uname = (id) => (S.USERS[id] || {}).name || id || "";
-  const money = (n) => (n ? "INR " + (+n).toFixed(1) + " Cr" : "-");
-  const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
+  const uname: DemoContext["uname"] = (id) => (id && S.USERS[id]?.name) || id || "";
+  const money: DemoContext["money"] = (n) => (n ? "INR " + (+n).toFixed(1) + " Cr" : "-");
+  const cap: DemoContext["cap"] = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
   const otherSuper = () =>
     Object.values(S.USERS)
       .filter((u) => u.role === "SUPER" && u.id !== me().id)
@@ -54,7 +68,7 @@ export function startDemo(update) {
   }
 
   // ---------------- session / state ----------------
-  const state = {
+  const state: DemoState = {
     user: null,
     ds: "domestic",
     filters: {},
@@ -68,10 +82,11 @@ export function startDemo(update) {
     portal: "login",
     otp: "",
     rec: false,
+    recS: 0,
     special: null,
     book: false,
   };
-  function setUser(id) {
+  function setUser(id: string) {
     state.user = S.USERS[id];
     state.ds = "domestic";
     sessionStorage.setItem("samara_user", id);
@@ -95,11 +110,17 @@ export function startDemo(update) {
     const u = sessionStorage.getItem("samara_user");
     if (u && S.USERS[u]) state.user = S.USERS[u];
   })();
-  const me = () => state.user;
-  const role = () => (state.user || {}).role;
+  const me: DemoContext["me"] = () => state.user!;
+  const role: DemoContext["role"] = () => state.user?.role as Role;
 
   // ---------------- audit ----------------
-  function logAudit(action, target, detail, oldv, newv) {
+  function logAudit(
+    action: string,
+    target: string,
+    detail?: string,
+    oldv?: unknown,
+    newv?: unknown,
+  ) {
     S.AUDIT.unshift({
       ts: nowStamp(),
       user: me().id,
@@ -115,14 +136,14 @@ export function startDemo(update) {
 
   // ---------------- access model ----------------
   // level for a column for the current user: edit | view | masked | hidden
-  function colLevel(col, u) {
+  function colLevel(col: Column | undefined, u = me()): AccessLevel {
     u = u || me();
-    if (!u) return "hidden";
+    if (!u || !col) return "hidden";
     if (col.owner) {
       // personal working column: the owner edits, Super Admins can see, the owner's team only if shared
       if (u.id === col.owner) return "edit";
       if (u.role === "SUPER") return "view";
-      const o = S.USERS[col.owner] || {};
+      const o = S.USERS[col.owner];
       if (
         col.scope === "team" &&
         ["RH", "RM"].includes(u.role) &&
@@ -134,7 +155,7 @@ export function startDemo(update) {
     if (col.grants && col.grants[u.id]) return col.grants[u.id];
     return col.access[u.role] || "hidden";
   }
-  function visibleCols(ds, u) {
+  function visibleCols(ds: BookKey, u?: User) {
     // a personal column sits right after the frozen columns, where its owner works
     const v = S.DATASETS[ds].cols.filter((c) => colLevel(c, u) !== "hidden"),
       own = v.filter((c) => c.owner),
@@ -145,8 +166,9 @@ export function startDemo(update) {
     });
     return rest.slice(0, at).concat(own, rest.slice(at));
   }
-  function scopeRows(ds, u = me()) {
-    const rows = S.DATASETS[ds]?.rows ?? [];
+  function scopeRows(ds: string, u = me()) {
+    const book = (S.DATASETS as Partial<Record<string, Book>>)[ds];
+    const rows = book?.rows ?? [];
     if (state.book && u.id === me()?.id && u.role === "SUPER") {
       return rows.filter((row) => row.rm1 === u.id || row.rm2 === u.id);
     }
@@ -160,17 +182,16 @@ export function startDemo(update) {
     if (!rule.startsWith("view:")) return [];
     const view = S.VIEWS.find((item) => "view:" + item.id === rule && item.ds === ds);
     if (!view) return [];
-    const filters = Object.entries(view.filters).map(([key, values]) => [
-      S.DATASETS[ds].cols.find((column) => column.key === key),
-      values,
-    ]);
+    const filters = Object.entries(view.filters).map(
+      ([key, values]) => [book?.cols.find((column) => column.key === key), values] as const,
+    );
     return rows.filter(
       (row) =>
         (view.special !== "stale" || row.lastUpdateDays > 90) &&
         filters.every(([column, values]) => column && values.includes(cellText(row, column))),
     );
   }
-  function scopeText(ds) {
+  function scopeText(ds: BookKey) {
     const u = me();
     const n = scopeRows(ds).length,
       t = S.DATASETS[ds].rows.length;
@@ -236,16 +257,16 @@ export function startDemo(update) {
     return "";
   }
   const canExport = () => role() === "SUPER";
-  const cellText = (row, col) => {
+  const cellText: DemoContext["cellText"] = (row, col) => {
     const v = row[col.key];
     if (v == null || v === "") return "";
-    if (col.type === "user") return uname(v);
+    if (col.type === "user") return uname(String(v));
     return String(v);
   };
 
   // ---------------- UI helpers ----------------
-  let toastTimer;
-  function toast(content, ms = 3600) {
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  function toast(content: ReactNode, ms = 3600) {
     clearTimeout(toastTimer);
     update({
       toast: (
@@ -256,7 +277,7 @@ export function startDemo(update) {
     });
     toastTimer = setTimeout(() => update({ toast: null }), ms);
   }
-  function modal(content, { wide = false } = {}) {
+  function modal(content: ReactNode, { wide = false } = {}) {
     update({
       bulk: null,
       modal: (
@@ -275,7 +296,7 @@ export function startDemo(update) {
   function closeModal() {
     if ($("#modal")) update({ modal: null, bulk: null });
   }
-  function mh(title, sub) {
+  function mh(title: string, sub?: string) {
     return (
       <div className="mh">
         <div>
@@ -298,11 +319,12 @@ export function startDemo(update) {
     state.pop = null;
     update({ popover: null });
   }
-  function dismissPopover(event) {
-    if (state.pop && !event.target.closest("#pop, .h")) closePop();
+  function dismissPopover(event: MouseEvent) {
+    if (state.pop && event.target instanceof Element && !event.target.closest("#pop, .h"))
+      closePop();
   }
   // ---------------- shell ----------------
-  const NAV = {
+  const NAV: Record<Role, [string, string][]> = {
     SUPER: [
       ["#home", "Home"],
       ["#investors", "Investors"],
@@ -343,8 +365,10 @@ export function startDemo(update) {
     ],
     INVESTOR: [],
   };
-  const navFor = (u) =>
-    (NAV[u.role] || []).filter(([h]) => h !== "#data" || u.role === "SUPER" || S.UPLOAD[u.role].on);
+  const navFor = (u: User) =>
+    (NAV[u.role] || []).filter(
+      ([h]) => h !== "#data" || (u.role !== "INVESTOR" && S.UPLOAD[u.role].on),
+    );
   function protoStrip() {
     const opts = keyed(
       Object.values(S.USERS).map((u) => (
@@ -387,7 +411,7 @@ export function startDemo(update) {
       </div>
     );
   }
-  function header(active) {
+  function header(active: string) {
     const u = me();
     const nav = keyed(
       navFor(u).map(([h, l]) => (
@@ -430,7 +454,7 @@ export function startDemo(update) {
       <span>Samara Capital Group - Client Solutions Group - prototype on invented data</span>
     </div>
   );
-  function page(active, body, full) {
+  function page(active: string, body: ReactNode, full?: boolean) {
     return (
       <>
         {protoStrip()}
@@ -442,7 +466,7 @@ export function startDemo(update) {
   }
 
   // ---------------- actions ----------------
-  const A = {
+  const A: DemoActions = {
     switchUser(id) {
       setUser(id);
       location.hash = S.USERS[id].role === "INVESTOR" ? "#portal" : "#home";
@@ -525,9 +549,10 @@ export function startDemo(update) {
       ev.stopPropagation();
       if (state.pop === key) return closePop();
       closePop();
-      state.pop = key;
       const col = S.DATASETS[state.ds].cols.find((c) => c.key === key);
       const th = ev.currentTarget.closest("th");
+      if (!col || !th) return;
+      state.pop = key;
       const r = th.getBoundingClientRect();
       const vals = [...new Set(baseRows().map((x) => cellText(x, col)))].sort((a, b) =>
         a === ""
@@ -719,16 +744,18 @@ export function startDemo(update) {
     popSearch(q) {
       q = q.toLowerCase();
       $("#fl")
-        .querySelectorAll("label[data-v]")
-        .forEach((l) => (l.style.display = l.dataset.v.toLowerCase().includes(q) ? "" : "none"));
+        .querySelectorAll<HTMLElement>("label[data-v]")
+        .forEach(
+          (l) => (l.style.display = (l.dataset.v ?? "").toLowerCase().includes(q) ? "" : "none"),
+        );
     },
     popAll(on) {
       $("#fl")
-        .querySelectorAll("label[data-v] input")
+        .querySelectorAll<HTMLInputElement>("label[data-v] input")
         .forEach((i) => (i.checked = on));
     },
     popOk(key) {
-      const all = [...$("#fl").querySelectorAll("label[data-v] input")];
+      const all = [...$("#fl").querySelectorAll<HTMLInputElement>("label[data-v] input")];
       const on = all.filter((i) => i.checked).map((i) => i.value);
       if (on.length === all.length) delete state.filters[key];
       else state.filters[key] = new Set(on);
@@ -772,7 +799,7 @@ export function startDemo(update) {
     // inline edit
     editCell(rowId, key) {
       const col = S.DATASETS[state.ds].cols.find((c) => c.key === key);
-      if (colLevel(col) !== "edit" || col.system) return;
+      if (!col || colLevel(col) !== "edit" || col.system) return;
       state.edit = {
         rowId,
         key,
@@ -890,6 +917,7 @@ export function startDemo(update) {
     },
     bulkOpts() {
       const col = S.DATASETS[state.ds].cols.find((c) => c.key === $("#bcol").value);
+      if (!col) return;
       const opts =
         col.type === "yn"
           ? ["Y", "YY", "N", ""]
@@ -939,7 +967,7 @@ export function startDemo(update) {
             },
             col,
           ) || "(blank)"
-        } on ${state.sel.size} selected rows${state.view ? " (view: " + S.VIEWS.find((v) => v.id === state.view).name + ")" : ""}`,
+        } on ${state.sel.size} selected rows${state.view ? " (view: " + S.VIEWS.find((v) => v.id === state.view)?.name + ")" : ""}`,
       );
       closeModal();
       toast(
@@ -959,15 +987,16 @@ export function startDemo(update) {
       const camp = campaignId ? S.CAMPAIGNS.find((c) => c.id === campaignId) : null;
       if (camp) {
         const d = S.DATASETS[camp.ds];
-        rows = camp.col
-          ? d.rows.filter((r) => r[camp.col] && r[camp.col] !== "N")
+        const key = camp.col;
+        rows = key
+          ? d.rows.filter((r) => r[key] && r[key] !== "N")
           : d.rows.filter((r) => (r.products || "").includes("SCGTF"));
       }
       const t = S.TEMPLATES[camp && camp.watermark ? 2 : camp && camp.id === "C2" ? 1 : 0];
-      const first = rows[0] || {};
-      const merge = (s) =>
+      const first = rows[0];
+      const merge = (s: string) =>
         s
-          .replace(/{{first_name}}/g, (first.name || first.first || "Investor").split(" ")[0])
+          .replace(/{{first_name}}/g, (first?.name || first?.first || "Investor").split(" ")[0])
           .replace(/{{sender_name}}/g, me().name)
           .replace(/{{city}}/g, camp && camp.id === "C1" ? "Hong Kong" : "Mumbai")
           .replace(/{{dates}}/g, "11-13 November")
@@ -975,7 +1004,7 @@ export function startDemo(update) {
           .replace(/{{event_date}}/g, "16 January 2027")
           .replace(/{{fund}}/g, "SCGTF")
           .replace(/{{quarter}}/g, "Q2 FY27")
-          .replace(/{{company}}/g, first.company || "");
+          .replace(/{{company}}/g, first?.company || "");
       modal(
         <>
           {mh(
@@ -1044,7 +1073,7 @@ export function startDemo(update) {
                 <div className="field">
                   <label>
                     {"Body (preview for "}
-                    {esc(first.name || first.first || "")})
+                    {esc(first?.name || first?.first || "")})
                   </label>
                   <textarea
                     id="ebody"
@@ -1058,7 +1087,7 @@ export function startDemo(update) {
                   </div>
                 </div>
                 <div className="chk">
-                  <input type="checkbox" id="ewm" defaultChecked={camp && camp.watermark} />
+                  <input type="checkbox" id="ewm" defaultChecked={Boolean(camp?.watermark)} />
                   {
                     ' Attach PDF with a per-recipient watermark ("Prepared for <company>. Strictly Confidential. Not for Distribution.") and track opens'
                   }
@@ -1101,6 +1130,7 @@ export function startDemo(update) {
     },
     emailTpl(id) {
       const t = S.TEMPLATES.find((x) => x.id === id);
+      if (!t) return;
       $("#esub").value = t.subject;
       $("#ebody").value = t.body;
     },
@@ -1147,7 +1177,7 @@ export function startDemo(update) {
     },
     // add / remove column
     addCol() {
-      const roles = ["RH", "RM", "ADMIN"];
+      const roles = ["RH", "RM", "ADMIN"] as const;
       const sup = role() === "SUPER";
       state.colFor = sup ? "roles" : "me";
       const nMine = scopeRows(state.ds).length,
@@ -1315,9 +1345,11 @@ export function startDemo(update) {
       );
     },
     radio(el, v) {
-      [...el.parentElement.children].forEach((c) => c.classList.remove("on"));
+      const parent = el.parentElement;
+      if (!parent) return;
+      [...parent.children].forEach((c) => c.classList.remove("on"));
       el.classList.add("on");
-      el.parentElement.dataset.v = v;
+      parent.dataset.v = v;
     },
     colFor(v) {
       state.colFor = v;
@@ -1333,6 +1365,7 @@ export function startDemo(update) {
     },
     shareCol(key) {
       const col = S.DATASETS[state.ds].cols.find((c) => c.key === key);
+      if (!col) return;
       const old = col.scope;
       col.scope = old === "team" ? "me" : "team";
       logAudit(
@@ -1354,10 +1387,10 @@ export function startDemo(update) {
     addColOk() {
       const name = $("#cname").value.trim();
       if (!name) return toast("Give the column a name");
-      const type = $("#ctype").value;
+      const type = $("#ctype").value as Column["type"];
       if (state.colFor !== "roles") {
         const ds = S.DATASETS[state.ds];
-        const col = {
+        const col: Column = {
           key: "p_" + Date.now(),
           label: name,
           w: 150,
@@ -1397,11 +1430,11 @@ export function startDemo(update) {
           6000,
         );
       }
-      const acc = {
-        SUPER: "edit",
-      };
-      ["RH", "RM", "ADMIN"].forEach((r) => (acc[r] = $("#acc_" + r).dataset.v || "hidden"));
-      const col = {
+      const acc: Column["access"] = { SUPER: "edit" };
+      (["RH", "RM", "ADMIN"] as const).forEach(
+        (r) => (acc[r] = ($("#acc_" + r).dataset.v || "hidden") as AccessLevel),
+      );
+      const col: Column = {
         key: "c_" + Date.now(),
         label: name,
         w: 140,
@@ -1467,7 +1500,8 @@ export function startDemo(update) {
     colAccess(key, ds) {
       ds = ds || state.ds;
       const col = S.DATASETS[ds].cols.find((c) => c.key === key);
-      const lv = ["hidden", "masked", "view", "edit"];
+      if (!col) return;
+      const lv: AccessLevel[] = ["hidden", "masked", "view", "edit"];
       const people = Object.values(S.USERS).filter((u) => ["RH", "RM", "ADMIN"].includes(u.role));
       modal(
         <>
@@ -1484,7 +1518,7 @@ export function startDemo(update) {
                 <table className="t">
                   <tbody>
                     {keyed(
-                      ["RH", "RM", "ADMIN"].map((r) => (
+                      (["RH", "RM", "ADMIN"] as const).map((r) => (
                         <tr>
                           <td>{S.ROLE_NAME[r]}</td>
                           <td>
@@ -1557,11 +1591,16 @@ export function startDemo(update) {
     },
     cycleAcc(ds, key, r, uid, el) {
       const col = S.DATASETS[ds].cols.find((c) => c.key === key);
-      const lv = ["hidden", "masked", "view", "edit"];
-      const cur = r ? col.access[r] : (col.grants || {})[uid] || col.access[S.USERS[uid].role];
-      const nx = lv[(lv.indexOf(cur) + 1) % 4];
+      if (!col) return;
+      const lv: AccessLevel[] = ["hidden", "masked", "view", "edit"];
+      const cur = r
+        ? col.access[r]
+        : uid
+          ? col.grants?.[uid] || col.access[S.USERS[uid].role]
+          : undefined;
+      const nx = lv[(lv.indexOf(cur ?? "hidden") + 1) % 4];
       if (r) col.access[r] = nx;
-      else {
+      else if (uid) {
         col.grants = col.grants || {};
         col.grants[uid] = nx;
       }
@@ -1570,7 +1609,7 @@ export function startDemo(update) {
       logAudit(
         "Access change",
         "Column: " + col.label,
-        (r ? S.ROLE_NAME[r] : uname(uid)) + " access",
+        (r ? S.ROLE_NAME[r] : uname(uid ?? undefined)) + " access",
         cur,
         nx,
       );
@@ -1646,11 +1685,14 @@ export function startDemo(update) {
     exportOk() {
       const cols = visibleCols(state.ds).filter((c) => !c.confidential || $("#exconf").checked),
         rows = gridRows();
-      const aoa = [cols.map((c) => c.label)].concat(
-        rows.map((r) =>
-          cols.map((c) => (c.type === "num" && r[c.key] !== "" ? +r[c.key] : cellText(r, c))),
+      const aoa: Sheet[1] = [
+        cols.map((c) => c.label),
+        ...rows.map((row) =>
+          cols.map((col) =>
+            col.type === "num" && row[col.key] !== "" ? Number(row[col.key]) : cellText(row, col),
+          ),
         ),
-      );
+      ];
       logAudit(
         "Export",
         S.DATASETS[state.ds].short,
@@ -1671,6 +1713,7 @@ export function startDemo(update) {
     },
     openCampaignInGrid(id) {
       const c = S.CAMPAIGNS.find((x) => x.id === id);
+      if (!c) return;
       state.ds = c.ds;
       state.filters = c.col
         ? {
@@ -1684,7 +1727,7 @@ export function startDemo(update) {
     gotoRow(ds, id) {
       location.hash = "#inv/" + ds + "/" + id;
     },
-  };
+  } as DemoActions;
 
   // ---------------- Excel out ----------------
   const isoToday = () => {
@@ -1697,7 +1740,7 @@ export function startDemo(update) {
       String(d.getDate()).padStart(2, "0")
     );
   };
-  function saveBook(sheets, filename) {
+  function saveBook(sheets: Sheet[], filename: string) {
     // sheets: [[name, array of arrays], ...]
     const wb = XLSX.utils.book_new();
     sheets.forEach(([name, aoa]) => {
@@ -1733,14 +1776,15 @@ export function startDemo(update) {
       const q = state.q.toLowerCase();
       rows = rows.filter((r) => cols.some((c) => cellText(r, c).toLowerCase().includes(q)));
     }
-    if (state.sort) {
-      const c = cols.find((x) => x.key === state.sort.key);
+    const sort = state.sort;
+    if (sort) {
+      const c = cols.find((x) => x.key === sort.key);
       if (!c) return rows;
-      const d = state.sort.dir === "asc" ? 1 : -1;
+      const d = sort.dir === "asc" ? 1 : -1;
       rows = [...rows].sort((a, b) => {
         const x = a[c.key],
           y = b[c.key];
-        if (c.type === "num") return ((+x || 0) - (+y || 0)) * d;
+        if (c.type === "num") return ((Number(x) || 0) - (Number(y) || 0)) * d;
         return (
           String(cellText(a, c)).localeCompare(String(cellText(b, c)), undefined, {
             numeric: true,
@@ -1753,7 +1797,7 @@ export function startDemo(update) {
   function renderGridOnly() {
     update({ screen: PAGES.investors() });
   }
-  function cellHtml(r, c) {
+  function cellHtml(r: InvestorRow, c: Column) {
     const lvl = colLevel(c);
     const v = cellText(r, c);
     if (state.edit && state.edit.rowId === r.id && state.edit.key === c.key) {
@@ -1835,7 +1879,7 @@ export function startDemo(update) {
     const rows = gridRows();
     const total = baseRows().length;
     let left = 34;
-    const stickyLeft = {};
+    const stickyLeft: Record<string, number> = {};
     cols.forEach((c) => {
       if (c.sticky) {
         stickyLeft[c.key] = left;
@@ -1894,7 +1938,7 @@ export function startDemo(update) {
         </th>
       )),
     );
-    const allSel = rows.length && rows.every((r) => state.sel.has(r.id));
+    const allSel = rows.length > 0 && rows.every((r) => state.sel.has(r.id));
     const body = keyed(
       rows.slice(0, 400).map((r) => (
         <tr key={r.id} className={state.sel.has(r.id) ? "sel" : ""}>
@@ -2194,6 +2238,7 @@ export function startDemo(update) {
 
   // ---------------- pages: investors grid ----------------
   PAGES.investors = () => {
+    const activeRole = role();
     const ds = S.DATASETS[state.ds];
     const views = S.VIEWS.filter(
       (v) =>
@@ -2279,7 +2324,7 @@ export function startDemo(update) {
           ) : (
             ""
           )}
-          {role() === "SUPER" || (S.UPLOAD[role()] || {}).on ? (
+          {activeRole !== "INVESTOR" && S.UPLOAD[activeRole].on ? (
             <a className="btn" href="#data">
               Import from Excel
             </a>
@@ -2408,14 +2453,14 @@ export function startDemo(update) {
       location.hash = "#portal";
       return;
     }
-    const restricted = {
+    const restricted: Partial<Record<string, Role[]>> = {
       access: ["SUPER", "ADMIN"],
       users: ["SUPER", "ADMIN"],
       audit: ["SUPER", "ADMIN"],
       mobile: ["RM"],
       mis: ["SUPER", "ADMIN", "RH"],
     };
-    if (Object.hasOwn(restricted, p) && !restricted[p].includes(role())) {
+    if (restricted[p] && !restricted[p]?.includes(role())) {
       location.hash = "#home";
       return;
     }
@@ -2437,7 +2482,7 @@ export function startDemo(update) {
       }
     }
   }
-  const shared = {
+  const shared: DemoContext = {
     $,
     A,
     PAGES,

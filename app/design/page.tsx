@@ -1,4 +1,4 @@
-import { css, DemoSelect, Icon } from "../../src/prototype/ui";
+import { css, DemoSelect, Icon } from "../../components/ui";
 import "./design.css";
 
 export const metadata = { title: "Design file" };

@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
+import type { AuditEntry, BookKey, StaffRole } from "../lib/models";
+import type { StaffActions, DemoContext, SpeechRecorder } from "./demo-context";
 import { childrenOr, css, DemoSelect, Icon, keyed } from "./ui";
 
-import { isDemoEmail } from "./snapshot";
+import { isDemoEmail } from "../lib/snapshot";
 
 export function installStaffPages({
   $,
@@ -30,9 +33,12 @@ export function installStaffPages({
   uname,
   uploadTab,
   visibleCols,
+}: DemoContext & {
+  personalTab(readOnly: boolean): ReactNode;
+  uploadTab(readOnly: boolean): ReactNode;
 }) {
   /* Samara Client Solutions - internal pages */
-  const crumbs = (...p) => (
+  const crumbs = (...p: (string | [string, string])[]) => (
     <div className="crumbs">
       {keyed(
         p.map((x, i) =>
@@ -42,7 +48,7 @@ export function installStaffPages({
       )}
     </div>
   );
-  const findRow = (ds, id) => S.DATASETS[ds]?.rows.find((r) => r.id === id);
+  const findRow = (ds: BookKey, id: string) => S.DATASETS[ds]?.rows.find((r) => r.id === id);
   const myTasks = () =>
     S.TASKS.filter((t) =>
       role() === "SUPER"
@@ -55,7 +61,7 @@ export function installStaffPages({
             ? t.by === me().id
             : t.to === me().id || t.by === me().id,
     );
-  const statusPill = (s) => (
+  const statusPill = (s: string) => (
     <span
       className={
         "pill " +
@@ -65,7 +71,7 @@ export function installStaffPages({
       {s}
     </span>
   );
-  const svgBars = (items, color, maxW) => {
+  const svgBars = (items: { l: string; v: number; s?: string }[], color?: string) => {
     const mx = Math.max(...items.map((i) => i.v), 1);
     return (
       <table className="t plain">
@@ -90,7 +96,7 @@ export function installStaffPages({
       </table>
     );
   };
-  const feed = (n, filter) => (
+  const feed = (n: number, filter?: (entry: AuditEntry) => boolean) => (
     <div className="tl">
       {keyed(
         S.AUDIT.filter(filter || (() => true))
@@ -229,6 +235,7 @@ export function installStaffPages({
       const rows = ids ? ids.split(",") : [$("#trow").value];
       rows.forEach((rid) => {
         const r = findRow(ds, rid);
+        if (!r) return;
         const t = {
           id: "T" + Date.now() + rid,
           ds,
@@ -266,7 +273,9 @@ export function installStaffPages({
     },
     taskStatus(id, s) {
       const t = S.TASKS.find((x) => x.id === id);
+      if (!t) return;
       const r = findRow(t.ds, t.rowId);
+      if (!r) return;
       t.status = s;
       logAudit("Task " + s.toLowerCase(), r.company + " / " + rowName(r), t.title);
       render();
@@ -299,7 +308,11 @@ export function installStaffPages({
       state.rec = true;
       state.recS = 0;
       state.srText = "";
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const speech = window as Window & {
+        SpeechRecognition?: new () => SpeechRecorder;
+        webkitSpeechRecognition?: new () => SpeechRecorder;
+      };
+      const SR = speech.SpeechRecognition || speech.webkitSpeechRecognition;
       if (SR) {
         try {
           const sr = new SR();
@@ -330,6 +343,7 @@ export function installStaffPages({
     },
     saveMeeting(ds, rowId) {
       const r = findRow(ds, rowId);
+      if (!r) return;
       const text = $("#mtext").value.trim();
       if (!text) return toast("Say or type what happened");
       const att = [...document.querySelectorAll("#att .chip.on")].map((c) => c.textContent.trim());
@@ -375,6 +389,7 @@ export function installStaffPages({
     },
     portalQueryReply(id) {
       const q = S.PORTAL.queries.find((x) => x.id === id);
+      if (!q) return;
       const a = prompt("Reply to the investor", "Thank you - ");
       if (!a) return;
       q.status = "Answered";
@@ -475,11 +490,12 @@ export function installStaffPages({
       const email = $("#uemail").value.trim();
       if (!isDemoEmail(email)) return toast("Use a dummy email address ending in .example.");
       const id = "u" + Date.now();
+      const userRole = $("#urole").value as StaffRole;
       S.USERS[id] = {
         id,
         name: n,
-        role: $("#urole").value,
-        title: S.ROLE_NAME[$("#urole").value] + " - " + $("#uregion").value,
+        role: userRole,
+        title: S.ROLE_NAME[userRole] + " - " + $("#uregion").value,
         region: $("#uregion").value,
         email,
         login: email,
@@ -495,7 +511,7 @@ export function installStaffPages({
       logAudit(
         "User added",
         n,
-        `Role ${S.ROLE_NAME[$("#urole").value]}, Region ${$("#uregion").value}, reports to ${uname($("#umgr").value)}`,
+        `Role ${S.ROLE_NAME[userRole]}, Region ${$("#uregion").value}, reports to ${uname($("#umgr").value)}`,
       );
       closeModal();
       render();
@@ -516,6 +532,7 @@ export function installStaffPages({
     },
     docOpen(id) {
       const d = S.DOCUMENTS.find((x) => x.id === id);
+      if (!d) return;
       const views = S.DOC_VIEWS.filter((v) => v.doc === id);
       modal(
         <>
@@ -594,7 +611,7 @@ export function installStaffPages({
                             )),
                           ),
                           <tr>
-                            <td colSpan="4" className="muted">
+                            <td colSpan={4} className="muted">
                               Not opened yet
                             </td>
                           </tr>,
@@ -663,6 +680,7 @@ export function installStaffPages({
     },
     activateConf(ds, key, r) {
       const col = S.DATASETS[ds].cols.find((c) => c.key === key);
+      if (!col) return;
       const old = col.access[r];
       col.access[r] = old === "hidden" ? "view" : "hidden";
       logAudit(
@@ -689,7 +707,7 @@ export function installStaffPages({
       );
       toast("Approved for 2 hours. Logged, and it expires on its own.");
     },
-  });
+  } satisfies StaffActions);
 
   // ---------------- home by role ----------------
   PAGES.home = () => {
@@ -816,7 +834,7 @@ export function installStaffPages({
                     S.CAMPAIGNS.slice(0, 4).map((c) => {
                       const d = S.DATASETS[c.ds];
                       const n = c.col
-                        ? d.rows.filter((r) => r[c.col] && r[c.col] !== "N").length
+                        ? d.rows.filter((r) => r[c.col ?? ""] && r[c.col ?? ""] !== "N").length
                         : d.rows.filter((r) => (r.products || "").includes("SCGTF")).length;
                       return (
                         <tr
@@ -1008,6 +1026,7 @@ export function installStaffPages({
                   {keyed(
                     tasks.slice(0, 8).map((t) => {
                       const r = findRow(t.ds, t.rowId);
+                      if (!r) return;
                       return (
                         <tr>
                           <td>
@@ -1342,7 +1361,9 @@ export function installStaffPages({
   };
 
   // ---------------- investor card ----------------
-  PAGES.inv = (ds, id) => {
+  PAGES.inv = (book, id) => {
+    if (book !== "domestic" && book !== "intl") return page("#investors", <p>Not found</p>);
+    const ds: BookKey = book;
     const r = findRow(ds, id);
     if (!r) return page("#investors", <p>Not found</p>);
     if (!scopeRows(ds).includes(r)) {
@@ -1380,7 +1401,7 @@ export function installStaffPages({
     const prods = (r.products || "").split(", ").filter(Boolean);
     const holdings = prods.map((p) => ({
       p,
-      c: p === prods[0] ? r.commitment : Math.round(r.commitment * 0.4 * 2) / 2,
+      c: p === prods[0] ? r.commitment : Math.round((r.commitment ?? 0) * 0.4 * 2) / 2,
       src: r.source,
     }));
     const others = Object.values(S.USERS)
@@ -1787,7 +1808,7 @@ export function installStaffPages({
                                 )),
                               ),
                               <tr>
-                                <td colSpan="4" className="muted">
+                                <td colSpan={4} className="muted">
                                   No Samara product yet - prospect.
                                 </td>
                               </tr>,
@@ -1829,11 +1850,13 @@ export function installStaffPages({
                                       }
                                     >
                                       {p.code === "Fund IV"
-                                        ? {
-                                            H: "Teaser shared",
-                                            M: "Discussed",
-                                            L: "Not now",
-                                          }[r.fund4] || "Not started"
+                                        ? (
+                                            {
+                                              H: "Teaser shared",
+                                              M: "Discussed",
+                                              L: "Not now",
+                                            } as Record<string, string>
+                                          )[String(r.fund4)] || "Not started"
                                         : p.code === "Emerging Leaders"
                                           ? r.elf
                                             ? "Shortlisted"
@@ -1891,7 +1914,7 @@ export function installStaffPages({
                               )),
                             ),
                             <tr>
-                              <td colSpan="6" className="muted">
+                              <td colSpan={6} className="muted">
                                 None
                               </td>
                             </tr>,
@@ -2241,6 +2264,7 @@ export function installStaffPages({
                 keyed(
                   show.map((t) => {
                     const r = findRow(t.ds, t.rowId);
+                    if (!r) return;
                     return (
                       <tr>
                         <td>
@@ -2289,7 +2313,7 @@ export function installStaffPages({
                   }),
                 ),
                 <tr>
-                  <td colSpan="9" className="muted" style={css("padding:30px;text-align:center")}>
+                  <td colSpan={9} className="muted" style={css("padding:30px;text-align:center")}>
                     Nothing here
                   </td>
                 </tr>,
@@ -2335,7 +2359,7 @@ export function installStaffPages({
             S.CAMPAIGNS.map((c) => {
               const d = S.DATASETS[c.ds];
               const n = c.col
-                ? d.rows.filter((r) => r[c.col] && r[c.col] !== "N").length
+                ? d.rows.filter((r) => r[c.col ?? ""] && r[c.col ?? ""] !== "N").length
                 : d.rows.filter((r) => (r.products || "").includes("SCGTF")).length;
               const e = c.email;
               return (
@@ -2361,7 +2385,7 @@ export function installStaffPages({
                     {c.col ? (
                       <>
                         {" - column "}
-                        <b>{esc(d.cols.find((x) => x.key === c.col).label)}</b>
+                        <b>{esc(d.cols.find((x) => x.key === c.col)?.label)}</b>
                       </>
                     ) : (
                       ""
@@ -2429,13 +2453,14 @@ export function installStaffPages({
     );
   PAGES.campaign = (id) => {
     const c = S.CAMPAIGNS.find((x) => x.id === id);
+    if (!c) return page("#campaigns", <p>Campaign unavailable.</p>);
     const d = S.DATASETS[c.ds];
     const rows = (
       c.col
-        ? d.rows.filter((r) => r[c.col] && r[c.col] !== "N")
+        ? d.rows.filter((r) => r[c.col ?? ""] && r[c.col ?? ""] !== "N")
         : d.rows.filter((r) => (r.products || "").includes("SCGTF"))
     ).filter((r) => scopeRows(c.ds).includes(r));
-    const st = (i) =>
+    const st = (i: number) =>
       ["Opened", "Opened", "Replied", "Sent", "Opened", "Bounced", "Sent", "RSVP yes"][i % 8];
     return page(
       "#campaigns",
@@ -2514,7 +2539,7 @@ export function installStaffPages({
                     <th>Name</th>
                     <th>Company</th>
                     <th>City</th>
-                    {c.col ? <th>{esc(d.cols.find((x) => x.key === c.col).label)}</th> : ""}
+                    {c.col ? <th>{esc(d.cols.find((x) => x.key === c.col)?.label)}</th> : ""}
                     <th>RM</th>
                     <th>Email status</th>
                     <th>Slot / note</th>
@@ -2730,7 +2755,7 @@ export function installStaffPages({
   PAGES.access = () => {
     const ro = role() !== "SUPER";
     const tab = state.tab.acc || "cols";
-    const ds = state.tab.accds || "domestic";
+    const ds = state.tab.accds === "intl" ? "intl" : "domestic";
     const d = S.DATASETS[ds];
     const people = Object.values(S.USERS).filter((u) => u.role !== "INVESTOR");
     return page(
@@ -2843,7 +2868,7 @@ export function installStaffPages({
                             <span className="acc edit">Edit</span>
                           </td>
                           {keyed(
-                            ["RH", "RM", "ADMIN"].map((r) => (
+                            (["RH", "RM", "ADMIN"] as const).map((r) => (
                               <td>
                                 <span
                                   className={"acc " + c.access[r]}
@@ -3028,7 +3053,7 @@ export function installStaffPages({
                       <div className="muted small">{esc(c.note || "")}</div>
                     </div>
                     {keyed(
-                      ["RH", "RM"].map((r) => (
+                      (["RH", "RM"] as const).map((r) => (
                         <div className="row small">
                           <span className="muted">{S.ROLE_NAME[r]}s</span>
                           <button
@@ -3199,7 +3224,7 @@ export function installStaffPages({
               onInput={(event) => {
                 state.tab.auq = event.currentTarget.value;
                 render();
-                document.querySelector(".search input").focus();
+                document.querySelector<HTMLInputElement>(".search input")?.focus();
               }}
             />
           </div>
@@ -3615,8 +3640,8 @@ export function installStaffPages({
   };
 
   // ---------------- RM on the phone ----------------
-  PAGES.mobile = (ds, id) => {
-    ds = ds || "domestic";
+  PAGES.mobile = (book, id) => {
+    const ds: BookKey = book === "intl" ? "intl" : "domestic";
     const rows = scopeRows(ds);
     const r = id
       ? findRow(ds, id)
