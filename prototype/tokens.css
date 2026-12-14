@@ -1,0 +1,39 @@
+/* Samara Capital Group - design tokens for the Client Solutions Group screens.
+   Values follow the SCG brand manual (Oct 2026). Change a value here and every screen follows. */
+:root{
+  /* primary */
+  --navy:#17375E;        /* titles, headers, primary buttons, primary data */
+  --orange:#EF7E2D;      /* emphasis only: the rule above a title, the active tab, one key number */
+
+  /* neutrals */
+  --ink:#231F1F;         /* body text */
+  --slate:#79797A;       /* captions, footers, secondary labels */
+  --silver:#B9B9B9;      /* inactive, placeholder, control borders */
+  --line:#D9D9D9;        /* rules, borders, dividers */
+  --mist:#F2F2F2;        /* light panels, page furniture */
+  --white:#FFFFFF;       /* background */
+
+  /* chart sequence: navy, steel, sky, silver */
+  --steel:#5B7FA6;
+  --sky:#9DB3CC;
+  --navy-tint:#EDF1F6;   /* selected row, restricted or personal column, the column being discussed */
+
+  /* status - sparingly, always with a label */
+  --positive:#2E7D32;
+  --negative:#C0392B;
+
+  /* type: Roboto only. Bold for titles and emphasis, Regular for everything else */
+  --font:'Roboto',Arial,Helvetica,sans-serif;
+  --fs-title:24px;       /* page title */
+  --fs-h2:17px;
+  --fs-h3:14px;
+  --fs-body:13.5px;
+  --fs-small:12px;
+  --fs-min:11px;         /* nothing smaller than this (8 pt) */
+  --fs-key:30px;         /* key number */
+
+  /* shape: flat colour, no gradients, no shadows */
+  --radius:4px;
+  --rule:1px solid var(--line);
+  --rule-navy:1.5px solid var(--navy);
+}

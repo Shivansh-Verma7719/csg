@@ -1,0 +1,17 @@
+{
+  "name": "samara-csg",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  }
+}

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Samara Capital - Client Solutions Group - design file</title>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .ds{max-width:1180px;margin:0 auto;padding:26px 22px 10px}
+  .ds section{margin:0 0 34px}
+  .ds h2{font-size:var(--fs-h2);color:var(--navy);margin:0 0 4px;padding-top:14px;border-top:var(--rule-navy)}
+  .ds .lead{color:var(--slate);margin:0 0 14px;max-width:820px}
+  .sw{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .sw div{border:var(--rule);border-radius:var(--radius);overflow:hidden;background:var(--white)}
+  .sw i{display:block;height:64px;border-bottom:var(--rule)}
+  .sw b{display:block;padding:8px 10px 0;font-size:13px}
+  .sw code{display:block;padding:0 10px;font-size:var(--fs-small);color:var(--slate);font-family:Consolas,'Courier New',monospace}
+  .sw span{display:block;padding:4px 10px 10px;font-size:var(--fs-small);color:var(--slate);line-height:1.45}
+  .ex{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px;border:var(--rule);border-radius:var(--radius);background:var(--white);margin-bottom:8px}
+  .ex .cap{flex-basis:100%;font-size:var(--fs-small);color:var(--slate)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .rule li{margin:0 0 6px}
+  .rule{padding-left:18px;margin:0;line-height:1.55}
+  .type div{padding:8px 0;border-bottom:var(--rule);display:grid;grid-template-columns:1fr 250px;align-items:baseline;gap:14px}
+  .type span{font-size:var(--fs-small);color:var(--slate)}
+  .logo-ok{display:flex;align-items:center;justify-content:center;background:var(--white);border:var(--rule);padding:38px}
+  .logo-ok img{height:58px}
+  code.k{font-family:Consolas,'Courier New',monospace;font-size:var(--fs-small);background:var(--mist);padding:1px 5px}
+  @media (max-width:900px){.sw{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hdr"><a href="index.html"><img class="logo" src="samara_logo.png" alt="Samara Capital"></a><nav><a href="index.html">Prototype</a><a class="on" href="design.html">Design file</a></nav><span class="sp"></span><div class="who"><span class="rolechip">Internal</span></div></div>
+<div class="ds">
+  <div class="pagehead"><div><h1>Design file</h1><p>How the Client Solutions Group screens carry the Samara Capital Group brand. The values are those of the SCG brand manual of October 2026, restated for a screen. Every screen in the prototype reads them from <code class="k">tokens.css</code>; the components on this page are in <code class="k">app.css</code>. A new screen is built from these and nothing else.</p></div></div>
+
+  <section><h2>1. Colour</h2><p class="lead">Navy carries the page. Orange is emphasis only, about 3 percent of any screen: the short rule above a title, the active tab, one key number. Everything else is ink on white with grey rules.</p>
+    <div class="sw">
+      <div><i style="background:#17375E"></i><b>Navy</b><code>#17375E &nbsp; --navy</code><span>Titles, table headers, primary buttons, primary data</span></div>
+      <div><i style="background:#EF7E2D"></i><b>Orange</b><code>#EF7E2D &nbsp; --orange</code><span>Emphasis only. Never a fill behind white text, never body text</span></div>
+      <div><i style="background:#231F1F"></i><b>Ink</b><code>#231F1F &nbsp; --ink</code><span>Body text</span></div>
+      <div><i style="background:#79797A"></i><b>Slate</b><code>#79797A &nbsp; --slate</code><span>Captions, footers, secondary labels</span></div>
+      <div><i style="background:#B9B9B9"></i><b>Silver</b><code>#B9B9B9 &nbsp; --silver</code><span>Control borders, inactive, placeholder</span></div>
+      <div><i style="background:#D9D9D9"></i><b>Line grey</b><code>#D9D9D9 &nbsp; --line</code><span>Rules, borders, dividers</span></div>
+      <div><i style="background:#F2F2F2"></i><b>Mist</b><code>#F2F2F2 &nbsp; --mist</code><span>Light panels, page furniture</span></div>
+      <div><i style="background:#FFFFFF"></i><b>White</b><code>#FFFFFF &nbsp; --white</code><span>Background. The logo sits only on white</span></div>
+      <div><i style="background:#5B7FA6"></i><b>Steel</b><code>#5B7FA6 &nbsp; --steel</code><span>Second series in a chart</span></div>
+      <div><i style="background:#9DB3CC"></i><b>Sky</b><code>#9DB3CC &nbsp; --sky</code><span>Third series in a chart</span></div>
+      <div><i style="background:#EDF1F6"></i><b>Navy tint</b><code>#EDF1F6 &nbsp; --navy-tint</code><span>Selected row; a restricted or personal column; the column in question</span></div>
+      <div><i style="background:linear-gradient(90deg,#2E7D32 50%,#C0392B 50%)"></i><b>Positive, negative</b><code>#2E7D32 &nbsp; #C0392B</code><span>Status only, sparingly, always with a word beside it</span></div>
+    </div>
+  </section>
+
+  <section><h2>2. Type</h2><p class="lead">Roboto only. Bold for titles and emphasis, Regular for everything else. Sentence case, left-aligned. Nothing below 11 px (8 pt).</p>
+    <div class="type">
+      <div><b style="font-size:24px;color:var(--navy)">Page title in sentence case</b><span>24 px Bold, navy, short orange rule above</span></div>
+      <div><b style="font-size:17px;color:var(--navy)">Section heading</b><span>17 px Bold, navy</span></div>
+      <div><b style="font-size:14px;color:var(--navy)">Card heading</b><span>14 px Bold, navy</span></div>
+      <div><span style="font-size:13.5px;color:var(--ink)">Body text. An RM sees the rows of their own book and nothing else.</span><span>13.5 px Regular, ink</span></div>
+      <div><span style="font-size:12px">Caption, hint, secondary label</span><span>12 px Regular, slate</span></div>
+      <div><b style="font-size:30px;color:var(--navy)">INR 500 Cr</b><span>Key number: 30 px Bold, navy. One in a row may be orange</span></div>
+    </div>
+  </section>
+
+  <section><h2>3. Logo</h2><p class="lead">One master file, <code class="k">samara_logo.png</code>. It is never redrawn, recoloured, stretched or placed on a colour or a photograph.</p>
+    <div class="two"><div class="logo-ok"><img src="samara_logo.png" alt="Samara Capital"></div>
+    <ul class="rule"><li>On white only. Clear space around it of at least half its height.</li><li>Top left of the application header at 30 px high; on the sign-in screen at 54 px.</li><li>No white version, no single-colour version, no monogram cut from it. The favicon is a plain navy tile with SC.</li><li>Names in text: Samara Capital Group (SCG), SCIPE, Samara Capital Global Technology Fund (SCGTF).</li></ul></div>
+  </section>
+
+  <section><h2>4. Numbers and words</h2><p class="lead">The conventions of the brand manual, used in every table, card and export.</p>
+    <div class="card pad0"><table class="t"><tr><th>What</th><th>Write</th><th>Not</th></tr>
+      <tr><td>Rupee amounts</td><td><b>INR 500 Cr</b></td><td>Rs 500 Cr, &#8377;500 crore</td></tr>
+      <tr><td>Dollar amounts</td><td><b>USD 2 Bn</b></td><td>$2B</td></tr>
+      <tr><td>Multiples</td><td><b>3.5x</b></td><td>3.5 X</td></tr>
+      <tr><td>Negatives</td><td><b>(5%)</b></td><td>-5%</td></tr>
+      <tr><td>Periods</td><td><b>Q2 FY26, FY26E</b></td><td>Q2 2025-26</td></tr>
+      <tr><td>Dates on screen</td><td><b>20-Oct-2026</b></td><td>20/10/26</td></tr>
+      <tr><td>File names</td><td><b>Entity_Document_Audience_YYYY-MM-DD_vN</b></td><td>final_v2_new.xlsx</td></tr>
+      <tr><td>Footer of every screen and export</td><td><b>Strictly Confidential. Not for Distribution.</b></td><td>&nbsp;</td></tr></table></div>
+  </section>
+
+  <section><h2>5. Page furniture</h2><p class="lead">White header with the logo, navigation in slate, the active item in navy with an orange underline. Each page opens with the short orange rule, the title, and one line that says what the page is for.</p>
+    <div class="ex" style="padding:0;display:block"><div class="hdr" style="position:static"><img class="logo" src="samara_logo.png" alt=""><nav><a>Home</a><a class="on">Investors</a><a>Tasks</a><a>Campaigns</a></nav><span class="sp"></span><div class="who"><span class="rolechip super">Super Admin</span>Sumeet Narang<div class="avatar">SN</div></div></div>
+    <div style="padding:20px 22px"><div class="pagehead" style="margin:0"><div><h1>Investors</h1><p>The two working masters, side by side, with access decided per row and per column.</p></div></div></div></div>
+    <div class="ex"><div class="tabs"><a class="on">India (SCIBD)</a><a>International (SCGBD)</a><a>History</a></div><div class="cap">Tabs: text only, orange underline on the active one. No filled tabs.</div></div>
+  </section>
+
+  <section><h2>6. Key numbers</h2><p class="lead">A navy rule, a bold navy number, a bold label, one line of context. No box, no fill, no icon. At most one orange number in a row - the one that needs the eye.</p>
+    <div class="grid4"><div class="kpi"><div class="v">342</div><div class="l">Investors and prospects</div><div class="d">142 India - 200 international</div></div><div class="kpi"><div class="v">54</div><div class="l">My own book</div><div class="d">rows where I am RM1 or RM2</div></div><div class="kpi orange"><div class="v">60</div><div class="l">No touch in 90 days</div><div class="d">India book</div></div><div class="kpi"><div class="v">INR 500 Cr</div><div class="l">Commitment</div><div class="d">SCGTF, Q2 FY27</div></div></div>
+  </section>
+
+  <section><h2>7. Buttons and controls</h2><p class="lead">One primary action on a screen, in navy. Everything else is a white button with a silver border. There is no orange button.</p>
+    <div class="ex"><button class="btn primary">Primary action</button><button class="btn">Secondary</button><button class="btn sm">Small</button><button class="btn ghost">Quiet</button><button class="btn danger">Undo this import</button><button class="btn" disabled>Not allowed</button><div class="cap">Primary: navy fill, white bold. Destructive: outlined in the negative colour, never filled.</div></div>
+    <div class="two"><div class="ex" style="display:block"><div class="field"><label>Reason</label><input value="Quarterly copy for the Samara vault"><div class="hint">Label in navy bold, hint in slate, border silver, navy on focus.</div></div><div class="field" style="margin:0"><label>Type</label><select><option>Y / N flag</option></select></div></div>
+    <div class="ex"><button class="switch on"></button><button class="switch"></button><span class="chip on">Selected</span><span class="chip">Not selected</span><div class="cap">Switch and chips: navy when on.</div></div></div>
+  </section>
+
+  <section><h2>8. Status and access</h2><p class="lead">Status is a small flat label. Colour only where it carries meaning, and never colour alone - the word is always there.</p>
+    <div class="ex"><span class="pill green">Existing investor</span><span class="pill blue">Prospect</span><span class="pill grey">Lapsed</span><span class="pill red">Bounced</span><span class="pill orange">Needs a decision</span><span class="pill ink">Super Admin</span><div class="cap">Positive and negative are outlined, not filled. Orange is an outline with ink text.</div></div>
+    <div class="ex"><span class="acc edit">Edit</span><span class="acc view">View</span><span class="acc masked">Masked</span><span class="acc hidden">Hidden</span><div class="cap">The four levels of access to a column, from most to least. The same four words are used on every screen and in every export.</div></div>
+    <div class="banner blue"><div><b>Information.</b> A note the reader needs before acting.</div></div>
+    <div class="banner gold"><div><b>Attention.</b> Something was left out, and why.</div></div>
+    <div class="banner red"><div><b>Refused.</b> What was wrong, where, and what to do about it. Nothing was written.</div></div>
+  </section>
+
+  <section><h2>9. Tables</h2><p class="lead">One navy header row in white bold. Hairline grey rules between rows, a navy rule under the last row. No zebra. Text left, figures right. Negatives in brackets. Bold only for totals. At most one orange figure.</p>
+    <div class="card pad0"><table class="t"><tr><th>Fund</th><th>Vintage</th><th class="num">Commitment</th><th class="num">Called</th><th class="num">Multiple</th><th class="num">Change in quarter</th></tr>
+      <tr><td>SCGTF</td><td>2025</td><td class="num">INR 5.0 Cr</td><td class="num">INR 3.2 Cr</td><td class="num">1.34x</td><td class="num">4%</td></tr>
+      <tr><td>Fund 3B</td><td>2021</td><td class="num">INR 2.5 Cr</td><td class="num">INR 2.5 Cr</td><td class="num"><b style="color:var(--orange)">2.10x</b></td><td class="num">(5%)</td></tr>
+      <tr class="total"><td>Total</td><td></td><td class="num">INR 7.5 Cr</td><td class="num">INR 5.7 Cr</td><td class="num">1.46x</td><td class="num">1%</td></tr></table></div>
+    <p class="lead" style="margin-top:12px"><b>The working grid is the one deliberate departure.</b> The investor grid is a working sheet, not a table on a slide, so it keeps faint vertical rules between columns, a frozen left block and a filter button on every header. A restricted or personal column is shown with a navy-tint cell and a small tag in its header.</p>
+    <div class="card pad0" style="overflow:auto"><table class="xl" style="width:100%"><thead><tr><th>Company</th><th>Name</th><th>Nov 26 follow-up <span class="ctag">only me</span></th><th>Location</th><th>Emerging Leaders Fund <span class="ctag">restricted</span></th><th style="text-align:right">Commitment (INR Cr)</th></tr></thead>
+      <tbody><tr><td>Lotus Edge Foods</td><td><b>Ishita Lal</b></td><td class="tint">Y</td><td>Surat</td><td class="tint">Y</td><td style="text-align:right">25.0</td></tr><tr><td>Vasudha Family Trust</td><td><b>Nandini Rao</b></td><td class="tint"></td><td>Mumbai</td><td class="tint"></td><td style="text-align:right">7.5</td></tr></tbody></table></div>
+  </section>
+
+  <section><h2>10. Charts</h2><p class="lead">Flat bars in the chart sequence: navy, steel, sky, silver. No gradients, no shadows, no 3D. Value labels in ink at the end of the bar.</p>
+    <div class="card" style="max-width:560px">
+      <div style="display:grid;grid-template-columns:110px 1fr 50px;gap:8px 10px;align-items:center;font-size:12.5px">
+        <span>Direct</span><div style="background:var(--mist);height:8px"><div style="background:var(--navy);height:8px;width:100%"></div></div><span style="text-align:right">16</span>
+        <span>Distributor</span><div style="background:var(--mist);height:8px"><div style="background:var(--steel);height:8px;width:62%"></div></div><span style="text-align:right">10</span>
+        <span>Referral</span><div style="background:var(--mist);height:8px"><div style="background:var(--sky);height:8px;width:50%"></div></div><span style="text-align:right">8</span>
+        <span>Conference</span><div style="background:var(--mist);height:8px"><div style="background:var(--silver);height:8px;width:31%"></div></div><span style="text-align:right">5</span>
+      </div></div>
+  </section>
+
+  <section><h2>11. Do and do not</h2>
+    <div class="two"><div class="card"><h3>Do</h3><ul class="rule"><li>Keep the screen white, with navy text and grey rules.</li><li>Use orange for one thing a screen: the number or the state that matters.</li><li>Write in sentence case, in plain words, with the action on the button.</li><li>Put the footer line on every screen, export and document.</li><li>Use line icons in the text colour, or no icon.</li></ul></div>
+    <div class="card"><h3>Do not</h3><ul class="rule"><li>No gradients, shadows, rounded cards or coloured header bands.</li><li>No orange buttons, orange body text or white text on orange.</li><li>No second typeface, no capitals for emphasis, no centred paragraphs.</li><li>No emoji or coloured pictograms.</li><li>No red or green without the word that says what it means.</li></ul></div></div>
+  </section>
+</div>
+<div class="foot"><span>Strictly Confidential. Not for Distribution.</span><span class="sp"></span><span>Samara Capital Group - Client Solutions Group - design file v1</span></div>
+</div>
+</body>
+</html>
